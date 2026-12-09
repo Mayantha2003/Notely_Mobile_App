@@ -16,6 +16,7 @@ type AppButtonProps = {
   loading?: boolean;
   disabled?: boolean;
   style?: ViewStyle;
+  textColor?: string;
 };
 
 export default function AppButton({
@@ -24,6 +25,7 @@ export default function AppButton({
   loading = false,
   disabled = false,
   style,
+  textColor = '#FFFFFF',
 }: AppButtonProps) {
   const { theme } = useTheme();
 
@@ -42,7 +44,7 @@ export default function AppButton({
       {loading ? (
         <ActivityIndicator color="#FFFFFF" />
       ) : (
-        <Text style={styles.text}>{title}</Text>
+        <Text style={[styles.text, { color: textColor }]}>{title}</Text>
       )}
     </TouchableOpacity>
   );

@@ -1,142 +1,440 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
+  Pressable,
   ScrollView,
+  StyleSheet,
+  Text,
+  View,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  useNavigation,
+  type NavigationProp,
+} from '@react-navigation/native';
 
-import { useTheme } from '../context/ThemeContext';
 import AppButton from '../components/AppButton';
+import AppInput from '../components/AppInput';
+import NoteCard from '../components/NoteCard';
+import { useNotes } from '../context/NotesContext';
+import { useTheme } from '../context/ThemeContext';
+import type { RootStackParamList } from '../types/navigation';
+
+function getGreeting() {
+  const hour = new Date().getHours();
+
+  if (hour < 12) return 'Good morning';
+  if (hour < 18) return 'Good afternoon';
+  return 'Good evening';
+}
 
 export default function HomeScreen() {
-  const { theme, isDarkMode, toggleTheme } = useTheme();
+  const { theme } = useTheme();
+  const { notes, togglePinned } = useNotes();
+  const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const [search, setSearch] = useState('');
+  const normalizedSearch = search.trim().toLowerCase();
+
+  const visibleNotes = useMemo(
+    () =>
+      [...notes]
+        .sort((first, second) =>
+          second.updatedAt.localeCompare(first.updatedAt),
+        )
+        .filter(note =>
+          `${note.title} ${note.content} ${note.category}`
+            .toLowerCase()
+            .includes(normalizedSearch),
+        ),
+    [notes, normalizedSearch],
+  );
+  const pinnedNotes = visibleNotes.filter(note => note.isPinned);
+  const recentNotes = visibleNotes.filter(note => !note.isPinned);
+
+  const openEditor = (noteId?: string) => {
+    navigation.navigate('NoteEditor', noteId ? { noteId } : undefined);
+  };
 
   return (
-    <ScrollView
-      style={{ backgroundColor: theme.colors.background }}
-      contentContainerStyle={styles.container}
+    <SafeAreaView
+      edges={['top']}
+      style={[styles.safeArea, { backgroundColor: theme.colors.background }]}
     >
-      <View style={styles.header}>
-        <View>
-          <Text style={[styles.greeting, { color: theme.colors.textSecondary }]}>
-            Welcome to
-          </Text>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.brandRow}>
+          <View style={styles.brand}>
+            <View style={[styles.brandMark, { backgroundColor: theme.colors.primaryStrong }]}>
+              <Ionicons name="document-text" size={18} color="#FFFFFF" />
+            </View>
+            <Text style={[styles.brandName, { color: theme.colors.text }]}>
+              Notely
+            </Text>
+          </View>
 
-          <Text style={[styles.title, { color: theme.colors.text }]}>
-            Notely.
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Create a note"
+            onPress={() => openEditor()}
+            style={({ pressed }) => [
+              styles.createButton,
+              { backgroundColor: theme.colors.accentSoft },
+              pressed && styles.pressed,
+            ]}
+          >
+            <Ionicons name="add" size={24} color={theme.colors.primary} />
+          </Pressable>
+        </View>
+
+        <View style={styles.greetingBlock}>
+          <Text style={[styles.greeting, { color: theme.colors.textSecondary }]}>
+            {getGreeting()}
+          </Text>
+          <Text style={[styles.heading, { color: theme.colors.text }]}>
+            Make space for{'\n'}your next idea.
           </Text>
         </View>
 
-        <Text style={styles.emoji}>📝</Text>
-      </View>
-
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: theme.colors.surface },
-        ]}
-      >
-        <Text style={[styles.cardTitle, { color: theme.colors.text }]}>
-          Your thoughts, organized.
-        </Text>
-
-        <Text style={[styles.description, { color: theme.colors.textSecondary }]}>
-          Capture your ideas, organize your notes, and keep everything in one place.
-        </Text>
-
-        <Text style={styles.noteEmoji}>💡</Text>
-      </View>
-
-      <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
-        Quick Overview
-      </Text>
-
-      <View
-        style={[
-          styles.card,
-          { backgroundColor: theme.colors.surface },
-        ]}
-      >
-        <Text style={[styles.statNumber, { color: theme.colors.primary }]}>
-          0
-        </Text>
-
-        <Text style={[styles.description, { color: theme.colors.textSecondary }]}>
-          Notes created
-        </Text>
-      </View>
-
-      <View style={styles.themeSection}>
-        <Text style={[styles.themeText, { color: theme.colors.text }]}>
-          Current theme: {isDarkMode ? 'Dark Mode' : 'Light Mode'}
-        </Text>
-
-        <AppButton
-          title="Toggle Theme"
-          onPress={toggleTheme}
+        <AppInput
+          accessibilityLabel="Search notes"
+          icon={
+            <Ionicons
+              name="search-outline"
+              size={19}
+              color={theme.colors.textSecondary}
+              style={styles.searchIcon}
+            />
+          }
+          onChangeText={setSearch}
+          placeholder="Search your notes"
+          returnKeyType="search"
+          value={search}
         />
-      </View>
-    </ScrollView>
+
+        <View style={[styles.promptCard, { backgroundColor: theme.colors.primaryStrong }]}>
+          <View style={styles.promptCopy}>
+            <Text style={styles.promptEyebrow}>A FRESH PAGE</Text>
+            <Text style={styles.promptTitle}>Capture what’s on your mind.</Text>
+            <Text style={styles.promptDescription}>
+              Keep your thoughts clear, one note at a time.
+            </Text>
+            <AppButton
+              title="Create a note"
+              onPress={() => openEditor()}
+              style={styles.promptButton}
+              textColor={theme.colors.primaryStrong}
+            />
+          </View>
+          <View style={styles.promptIcon}>
+            <Ionicons name="sparkles-outline" size={25} color="#FFFFFF" />
+          </View>
+        </View>
+
+        <View style={styles.sectionHeader}>
+          <View>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              Pinned
+            </Text>
+            <Text style={[styles.sectionCaption, { color: theme.colors.textSecondary }]}>
+              Keep the important things close
+            </Text>
+          </View>
+          {pinnedNotes.length > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => navigation.navigate('MainTabs', { screen: 'Pinned' })}
+              hitSlop={8}
+            >
+              <Text style={[styles.seeAll, { color: theme.colors.primary }]}>
+                See all
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+
+        {pinnedNotes.length > 0 ? (
+          <ScrollView
+            horizontal
+            contentContainerStyle={styles.horizontalNotes}
+            showsHorizontalScrollIndicator={false}
+          >
+            {pinnedNotes.map(note => (
+              <NoteCard
+                key={note.id}
+                note={note}
+                onPress={() => openEditor(note.id)}
+                onTogglePin={() => togglePinned(note.id)}
+                style={styles.pinnedCard}
+              />
+            ))}
+          </ScrollView>
+        ) : (
+          <View style={[styles.inlineEmpty, { borderColor: theme.colors.border }]}>
+            <Ionicons name="pin-outline" size={17} color={theme.colors.textSecondary} />
+            <Text style={[styles.inlineEmptyText, { color: theme.colors.textSecondary }]}>
+              Pin a note to keep it close at hand.
+            </Text>
+          </View>
+        )}
+
+        <View style={[styles.sectionHeader, styles.recentHeader]}>
+          <View>
+            <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
+              Recent notes
+            </Text>
+            <Text style={[styles.sectionCaption, { color: theme.colors.textSecondary }]}>
+              Your latest thoughts
+            </Text>
+          </View>
+          <Text style={[styles.noteCount, { color: theme.colors.textSecondary }]}>
+            {visibleNotes.length} {visibleNotes.length === 1 ? 'note' : 'notes'}
+          </Text>
+        </View>
+
+        {recentNotes.length > 0 ? (
+          <View style={styles.recentList}>
+            {recentNotes.map(note => (
+              <NoteCard
+                key={note.id}
+                note={note}
+                onPress={() => openEditor(note.id)}
+                onTogglePin={() => togglePinned(note.id)}
+              />
+            ))}
+          </View>
+        ) : (
+          <View
+            style={[
+              styles.emptyCard,
+              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+            ]}
+          >
+            <View style={[styles.emptyIcon, { backgroundColor: theme.colors.accentSoft }]}>
+              <Ionicons
+                name={normalizedSearch ? 'search-outline' : 'create-outline'}
+                size={23}
+                color={theme.colors.primary}
+              />
+            </View>
+            <Text style={[styles.emptyTitle, { color: theme.colors.text }]}>
+              {normalizedSearch ? 'No matching notes' : 'Your page is yours.'}
+            </Text>
+            <Text style={[styles.emptyDescription, { color: theme.colors.textSecondary }]}>
+              {normalizedSearch
+                ? 'Try another search or start a new note.'
+                : 'Start with a thought, a plan, or anything you want to remember.'}
+            </Text>
+            {!normalizedSearch ? (
+              <AppButton
+                title="Write your first note"
+                onPress={() => openEditor()}
+                style={styles.emptyButton}
+              />
+            ) : null}
+          </View>
+        )}
+      </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexGrow: 1,
-    padding: 24,
-    paddingTop: 45,
+  safeArea: {
+    flex: 1,
   },
-  header: {
+  content: {
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
+    paddingHorizontal: 22,
+    paddingTop: 10,
+    paddingBottom: 30,
+  },
+  brandRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 27,
+  },
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  brandMark: {
+    width: 34,
+    height: 34,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 12,
+  },
+  brandName: {
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.5,
+  },
+  createButton: {
+    width: 42,
+    height: 42,
+    borderRadius: 15,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: {
+    opacity: 0.78,
+  },
+  greetingBlock: {
+    marginBottom: 20,
+  },
+  greeting: {
+    fontSize: 14,
+    fontWeight: '600',
+    marginBottom: 7,
+  },
+  heading: {
+    fontSize: 31,
+    fontWeight: '800',
+    lineHeight: 37,
+    letterSpacing: -0.8,
+  },
+  searchIcon: {
+    marginRight: 10,
+  },
+  promptCard: {
+    marginTop: 19,
+    marginBottom: 30,
+    padding: 20,
+    borderRadius: 24,
+    minHeight: 205,
+    overflow: 'hidden',
+    flexDirection: 'row',
+  },
+  promptCopy: {
+    flex: 1,
+    alignItems: 'flex-start',
+    paddingRight: 48,
+  },
+  promptEyebrow: {
+    color: '#E1D9FF',
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.3,
+    marginBottom: 10,
+  },
+  promptTitle: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '700',
+    lineHeight: 25,
+    letterSpacing: -0.3,
+  },
+  promptDescription: {
+    color: '#E1D9FF',
+    fontSize: 12,
+    lineHeight: 18,
+    marginTop: 6,
+  },
+  promptButton: {
+    backgroundColor: '#FFFFFF',
+    minHeight: 39,
+    borderRadius: 12,
+    paddingHorizontal: 15,
+    marginTop: 15,
+    alignSelf: 'flex-start',
+  },
+  promptIcon: {
+    position: 'absolute',
+    right: -15,
+    top: 24,
+    width: 74,
+    height: 74,
+    borderRadius: 37,
+    backgroundColor: '#FFFFFF20',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  sectionHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 30,
-  },
-  greeting: {
-    fontSize: 16,
-  },
-  title: {
-    fontSize: 34,
-    fontWeight: '800',
-  },
-  emoji: {
-    fontSize: 42,
-  },
-  card: {
-    padding: 22,
-    borderRadius: 20,
-    marginBottom: 22,
-  },
-  cardTitle: {
-    fontSize: 20,
-    fontWeight: '700',
-    marginBottom: 10,
-  },
-  description: {
-    fontSize: 14,
-    lineHeight: 22,
-  },
-  noteEmoji: {
-    fontSize: 32,
-    marginTop: 18,
-  },
-  sectionTitle: {
-    fontSize: 20,
-    fontWeight: '700',
     marginBottom: 14,
   },
-  statNumber: {
-    fontSize: 32,
-    fontWeight: '800',
+  sectionTitle: {
+    fontSize: 19,
+    fontWeight: '700',
+    letterSpacing: -0.3,
   },
-  themeSection: {
-    gap: 14,
-    marginTop: 10,
-    marginBottom: 30,
+  sectionCaption: {
+    fontSize: 12,
+    marginTop: 4,
   },
-  themeText: {
-    fontSize: 15,
-    fontWeight: '600',
+  seeAll: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  horizontalNotes: {
+    paddingBottom: 4,
+  },
+  pinnedCard: {
+    width: 255,
+    marginRight: 12,
+  },
+  inlineEmpty: {
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderRadius: 16,
+    minHeight: 52,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 9,
+  },
+  inlineEmptyText: {
+    fontSize: 12,
+  },
+  recentHeader: {
+    marginTop: 29,
+  },
+  noteCount: {
+    fontSize: 12,
+    fontWeight: '500',
+  },
+  recentList: {
+    gap: 12,
+  },
+  emptyCard: {
+    borderWidth: 1,
+    borderRadius: 22,
+    padding: 22,
+    alignItems: 'center',
+    marginTop: 2,
+  },
+  emptyIcon: {
+    width: 48,
+    height: 48,
+    borderRadius: 17,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 13,
+  },
+  emptyTitle: {
+    fontSize: 17,
+    fontWeight: '700',
+  },
+  emptyDescription: {
+    textAlign: 'center',
+    fontSize: 13,
+    lineHeight: 19,
+    marginTop: 6,
+    maxWidth: 290,
+  },
+  emptyButton: {
+    minHeight: 46,
+    borderRadius: 13,
+    marginTop: 17,
+    alignSelf: 'stretch',
   },
 });
