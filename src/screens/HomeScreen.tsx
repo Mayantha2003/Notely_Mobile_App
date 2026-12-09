@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,6 +17,7 @@ import {
 import AppButton from '../components/AppButton';
 import AppInput from '../components/AppInput';
 import NoteCard from '../components/NoteCard';
+import StatusMessage from '../components/StatusMessage';
 import { useNotes } from '../context/NotesContext';
 import { useTheme } from '../context/ThemeContext';
 import type { RootStackParamList } from '../types/navigation';
@@ -30,7 +32,7 @@ function getGreeting() {
 
 export default function HomeScreen() {
   const { theme } = useTheme();
-  const { notes, togglePinned } = useNotes();
+  const { notes, togglePinned, loading, error } = useNotes();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const [search, setSearch] = useState('');
   const normalizedSearch = search.trim().toLowerCase();
@@ -114,6 +116,8 @@ export default function HomeScreen() {
           value={search}
         />
 
+        <StatusMessage message={error} />
+
         <View style={[styles.promptCard, { backgroundColor: theme.colors.primaryStrong }]}>
           <View style={styles.promptCopy}>
             <Text style={styles.promptEyebrow}>A FRESH PAGE</Text>
@@ -142,7 +146,12 @@ export default function HomeScreen() {
               Keep the important things close
             </Text>
           </View>
-          {pinnedNotes.length > 0 ? (
+          {loading ? (
+            <ActivityIndicator
+              color={theme.colors.primary}
+              style={styles.loadingIndicator}
+            />
+          ) : pinnedNotes.length > 0 ? (
             <Pressable
               accessibilityRole="button"
               onPress={() => navigation.navigate('MainTabs', { screen: 'Pinned' })}
@@ -194,7 +203,12 @@ export default function HomeScreen() {
           </Text>
         </View>
 
-        {recentNotes.length > 0 ? (
+        {loading ? (
+          <ActivityIndicator
+            color={theme.colors.primary}
+            style={styles.loadingIndicator}
+          />
+        ) : recentNotes.length > 0 ? (
           <View style={styles.recentList}>
             {recentNotes.map(note => (
               <NoteCard
@@ -404,6 +418,9 @@ const styles = StyleSheet.create({
   },
   recentList: {
     gap: 12,
+  },
+  loadingIndicator: {
+    paddingVertical: 22,
   },
   emptyCard: {
     borderWidth: 1,

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Pressable,
   ScrollView,
@@ -12,12 +13,35 @@ import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useTheme } from '../context/ThemeContext';
+import { useAuth } from '../context/AuthContext';
+import { useNotes } from '../context/NotesContext';
+import StatusMessage from '../components/StatusMessage';
 
 export default function SettingsScreen() {
   const { theme, isDarkMode, toggleTheme } = useTheme();
+  const { user, logout, error: authError, clearError } = useAuth();
+  const { error: notesError } = useNotes();
+  const [loggingOut, setLoggingOut] = React.useState(false);
 
   const showPlaceholder = (title: string) => {
     Alert.alert(title, 'This setting will be available in a future update.');
+  };
+
+  const confirmSignOut = () => {
+    Alert.alert('Sign out of Notely?', 'Your notes will be available when you sign in again.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Sign out',
+        style: 'destructive',
+        onPress: () => {
+          clearError();
+          setLoggingOut(true);
+          void logout().then(signedOut => {
+            if (!signedOut) setLoggingOut(false);
+          });
+        },
+      },
+    ]);
   };
 
   return (
@@ -33,6 +57,8 @@ export default function SettingsScreen() {
         <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
           A few details to make Notely feel like yours.
         </Text>
+
+        <StatusMessage message={authError ?? notesError} />
 
         <Text style={[styles.groupTitle, { color: theme.colors.textSecondary }]}>
           APPEARANCE
@@ -96,6 +122,25 @@ export default function SettingsScreen() {
         </View>
 
         <Text style={[styles.groupTitle, styles.otherGroup, { color: theme.colors.textSecondary }]}>
+          ACCOUNT
+        </Text>
+        <View
+          style={[
+            styles.settingsCard,
+            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+          ]}
+        >
+          <SettingRow
+            icon="log-out-outline"
+            title="Sign out"
+            description={user?.email ?? 'Sign out of your Notely account'}
+            onPress={confirmSignOut}
+            theme={theme}
+            loading={loggingOut}
+          />
+        </View>
+
+        <Text style={[styles.groupTitle, styles.otherGroup, { color: theme.colors.textSecondary }]}>
           ABOUT
         </Text>
         <View
@@ -138,6 +183,7 @@ type SettingRowProps = {
   description: string;
   onPress: () => void;
   theme: ReturnType<typeof useTheme>['theme'];
+  loading?: boolean;
 };
 
 function SettingRow({
@@ -146,10 +192,12 @@ function SettingRow({
   description,
   onPress,
   theme,
+  loading = false,
 }: SettingRowProps) {
   return (
     <Pressable
       accessibilityRole="button"
+      disabled={loading}
       onPress={onPress}
       style={({ pressed }) => [styles.settingRow, pressed && styles.pressed]}
     >
@@ -162,7 +210,11 @@ function SettingRow({
           {description}
         </Text>
       </View>
-      <Ionicons name="chevron-forward" size={17} color={theme.colors.textSecondary} />
+      {loading ? (
+        <ActivityIndicator color={theme.colors.primary} size="small" />
+      ) : (
+        <Ionicons name="chevron-forward" size={17} color={theme.colors.textSecondary} />
+      )}
     </Pressable>
   );
 }

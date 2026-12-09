@@ -1,5 +1,11 @@
 import React from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useNavigation,
@@ -8,13 +14,14 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import NoteCard from '../components/NoteCard';
+import StatusMessage from '../components/StatusMessage';
 import { useNotes } from '../context/NotesContext';
 import { useTheme } from '../context/ThemeContext';
 import type { RootStackParamList } from '../types/navigation';
 
 export default function PinnedScreen() {
   const { theme } = useTheme();
-  const { notes, togglePinned } = useNotes();
+  const { notes, togglePinned, loading, error } = useNotes();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const pinnedNotes = notes
     .filter(note => note.isPinned)
@@ -34,7 +41,11 @@ export default function PinnedScreen() {
           The notes you want to keep within reach.
         </Text>
 
-        {pinnedNotes.length > 0 ? (
+        <StatusMessage message={error} />
+
+        {loading ? (
+          <ActivityIndicator color={theme.colors.primary} style={styles.loading} />
+        ) : pinnedNotes.length > 0 ? (
           <View style={styles.noteList}>
             {pinnedNotes.map(note => (
               <NoteCard
@@ -100,6 +111,9 @@ const styles = StyleSheet.create({
   noteList: {
     gap: 12,
     marginTop: 26,
+  },
+  loading: {
+    marginTop: 27,
   },
   emptyCard: {
     alignItems: 'center',

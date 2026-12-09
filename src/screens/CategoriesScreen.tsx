@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import NoteCard from '../components/NoteCard';
+import StatusMessage from '../components/StatusMessage';
 import { noteCategories } from '../constants/theme';
 import { useNotes } from '../context/NotesContext';
 import { useTheme } from '../context/ThemeContext';
@@ -30,7 +32,7 @@ const categoryIcons: Record<NoteCategory, keyof typeof Ionicons.glyphMap> = {
 
 export default function CategoriesScreen() {
   const { theme } = useTheme();
-  const { notes } = useNotes();
+  const { notes, loading, error } = useNotes();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const [selectedCategory, setSelectedCategory] = useState<NoteCategory | null>(null);
 
@@ -55,6 +57,11 @@ export default function CategoriesScreen() {
         <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
           A little structure for all your thoughts.
         </Text>
+
+        <StatusMessage message={error} />
+        {loading ? (
+          <ActivityIndicator color={theme.colors.primary} style={styles.loading} />
+        ) : null}
 
         <View style={styles.categoryList}>
           {noteCategories.map(category => {
@@ -180,6 +187,9 @@ const styles = StyleSheet.create({
   categoryList: {
     gap: 10,
     marginTop: 25,
+  },
+  loading: {
+    marginTop: 16,
   },
   categoryCard: {
     minHeight: 75,

@@ -10,10 +10,12 @@ import { useTheme } from '../context/ThemeContext';
 
 type AppInputProps = TextInputProps & {
   icon?: React.ReactNode;
+  rightAccessory?: React.ReactNode;
 };
 
 export default function AppInput({
   icon,
+  rightAccessory,
   style,
   ...props
 }: AppInputProps) {
@@ -40,6 +42,7 @@ export default function AppInput({
         ]}
         {...props}
       />
+      {rightAccessory}
     </View>
   );
 }

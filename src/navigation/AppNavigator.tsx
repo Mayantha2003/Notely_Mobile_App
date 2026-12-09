@@ -14,11 +14,20 @@ import HomeScreen from '../screens/HomeScreen';
 import NoteEditorScreen from '../screens/NoteEditorScreen';
 import PinnedScreen from '../screens/PinnedScreen';
 import SettingsScreen from '../screens/SettingsScreen';
+import LoginScreen from '../screens/LoginScreen';
+import RegisterScreen from '../screens/RegisterScreen';
+import AuthLoadingScreen from '../components/AuthLoadingScreen';
+import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
-import type { BottomTabParamList, RootStackParamList } from '../types/navigation';
+import type {
+  AuthStackParamList,
+  BottomTabParamList,
+  RootStackParamList,
+} from '../types/navigation';
 
 const Tab = createBottomTabNavigator<BottomTabParamList>();
-const Stack = createNativeStackNavigator<RootStackParamList>();
+const AppStack = createNativeStackNavigator<RootStackParamList>();
+const AuthStack = createNativeStackNavigator<AuthStackParamList>();
 
 function MainTabs() {
   const { theme } = useTheme();
@@ -69,6 +78,7 @@ function MainTabs() {
 
 export default function AppNavigator() {
   const { theme, isDarkMode } = useTheme();
+  const { user, loading } = useAuth();
   const baseTheme = isDarkMode ? DarkTheme : DefaultTheme;
   const navigationTheme = {
     ...baseTheme,
@@ -86,19 +96,33 @@ export default function AppNavigator() {
   return (
     <NavigationContainer theme={navigationTheme}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      <Stack.Navigator
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: theme.colors.background },
-        }}
-      >
-        <Stack.Screen name="MainTabs" component={MainTabs} />
-        <Stack.Screen
-          name="NoteEditor"
-          component={NoteEditorScreen}
-          options={{ presentation: 'modal' }}
-        />
-      </Stack.Navigator>
+      {loading ? (
+        <AuthLoadingScreen />
+      ) : user ? (
+        <AppStack.Navigator
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: theme.colors.background },
+          }}
+        >
+          <AppStack.Screen name="MainTabs" component={MainTabs} />
+          <AppStack.Screen
+            name="NoteEditor"
+            component={NoteEditorScreen}
+            options={{ presentation: 'modal' }}
+          />
+        </AppStack.Navigator>
+      ) : (
+        <AuthStack.Navigator
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: theme.colors.background },
+          }}
+        >
+          <AuthStack.Screen name="Login" component={LoginScreen} />
+          <AuthStack.Screen name="Register" component={RegisterScreen} />
+        </AuthStack.Navigator>
+      )}
     </NavigationContainer>
   );
 }

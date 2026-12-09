@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  Alert,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -20,6 +21,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import AppButton from '../components/AppButton';
 import AppInput from '../components/AppInput';
+import StatusMessage from '../components/StatusMessage';
 import { noteCategories, noteColors, type NoteCategory, type NoteColor } from '../constants/theme';
 import { useNotes } from '../context/NotesContext';
 import { useTheme } from '../context/ThemeContext';
@@ -28,7 +30,7 @@ import type { RootStackParamList } from '../types/navigation';
 
 export default function NoteEditorScreen() {
   const { theme, isDarkMode } = useTheme();
-  const { notes, saveNote } = useNotes();
+  const { notes, saveNote, deleteNote, error, saving, clearError } = useNotes();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'NoteEditor'>>();
   const noteId = route.params?.noteId;
@@ -48,7 +50,8 @@ export default function NoteEditorScreen() {
   );
   const [titleError, setTitleError] = useState(false);
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    clearError();
     const trimmedTitle = title.trim();
 
     if (!trimmedTitle) {
@@ -65,8 +68,33 @@ export default function NoteEditorScreen() {
       reminderEnabled,
     };
 
-    saveNote(noteId, draft);
-    navigation.goBack();
+    const saved = await saveNote(noteId, draft);
+    if (saved) {
+      navigation.goBack();
+    }
+  };
+
+  const handleDelete = () => {
+    if (!noteId) return;
+
+    Alert.alert(
+      'Delete this note?',
+      'This note will be permanently removed from your Notely account.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: () => {
+            void (async () => {
+              clearError();
+              const deleted = await deleteNote(noteId);
+              if (deleted) navigation.goBack();
+            })();
+          },
+        },
+      ],
+    );
   };
 
   return (
@@ -98,6 +126,7 @@ export default function NoteEditorScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
+          <StatusMessage message={error} />
           <Text style={[styles.eyebrow, { color: theme.colors.primary }]}>
             YOUR THOUGHTS, YOUR SPACE
           </Text>
@@ -257,9 +286,23 @@ export default function NoteEditorScreen() {
 
           <AppButton
             title={existingNote ? 'Save changes' : 'Save note'}
-            onPress={handleSave}
+            onPress={() => void handleSave()}
+            loading={saving}
             style={styles.saveButton}
           />
+          {existingNote ? (
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleDelete}
+              disabled={saving}
+              style={styles.deleteButton}
+            >
+              <Ionicons name="trash-outline" size={16} color={theme.colors.danger} />
+              <Text style={[styles.deleteText, { color: theme.colors.danger }]}>
+                Delete note
+              </Text>
+            </Pressable>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             onPress={() => navigation.goBack()}
@@ -410,6 +453,18 @@ const styles = StyleSheet.create({
   cancelButton: {
     padding: 13,
     alignItems: 'center',
+  },
+  deleteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+    padding: 12,
+    marginTop: 2,
+  },
+  deleteText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   cancelText: {
     fontSize: 14,

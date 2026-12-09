@@ -1,0 +1,98 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isOwner(userId) {
+      return request.auth != null && request.auth.uid == userId;
+    }
+
+    function validUserProfile(userId) {
+      return request.resource.data.keys().hasAll([
+          'uid',
+          'fullName',
+          'email',
+          'createdAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'uid',
+          'fullName',
+          'email',
+          'createdAt'
+        ])
+        && request.resource.data.uid == userId
+        && request.resource.data.fullName is string
+        && request.resource.data.fullName.size() > 0
+        && request.resource.data.fullName.size() <= 100
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.createdAt is timestamp;
+    }
+
+    function validNote() {
+      return request.resource.data.keys().hasAll([
+          'userId',
+          'title',
+          'content',
+          'category',
+          'color',
+          'isPinned',
+          'reminderEnabled',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.keys().hasOnly([
+          'userId',
+          'title',
+          'content',
+          'category',
+          'color',
+          'isPinned',
+          'reminderEnabled',
+          'createdAt',
+          'updatedAt'
+        ])
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 100
+        && request.resource.data.content is string
+        && request.resource.data.content.size() <= 100000
+        && request.resource.data.category in [
+          'Personal',
+          'Work',
+          'Ideas',
+          'Study',
+          'Other'
+        ]
+        && request.resource.data.color in [
+          'lavender',
+          'peach',
+          'mint',
+          'sky',
+          'butter'
+        ]
+        && request.resource.data.isPinned is bool
+        && request.resource.data.reminderEnabled is bool
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && validUserProfile(userId);
+      allow update: if isOwner(userId)
+        && validUserProfile(userId)
+        && request.resource.data.createdAt == resource.data.createdAt;
+      allow delete: if isOwner(userId);
+    }
+
+    match /notes/{noteId} {
+      allow read: if isOwner(resource.data.userId);
+      allow create: if request.auth != null && validNote();
+      allow update: if isOwner(resource.data.userId)
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.createdAt == resource.data.createdAt
+        && validNote();
+      allow delete: if isOwner(resource.data.userId);
+    }
+  }
+}
