@@ -54,6 +54,12 @@ const errorMessages: Record<string, string> = {
   'failed-precondition':
     'Firestore could not complete this request. Check that the database is enabled for this project.',
   'not-found': 'This note could not be found. Refresh your notes and try again.',
+  'categories/invalid-name':
+    'Category names must contain between 1 and 40 characters.',
+  'categories/duplicate-name':
+    'A category with this name already exists.',
+  'categories/invalid-document':
+    'A saved category has an invalid format. Contact support before editing it.',
   'profile/save-failed':
     'Your account was created, but its profile could not be saved. Check Firestore setup and rules, then sign in.',
   'profile/sign-out-failed':

@@ -1,6 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -15,8 +18,9 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import NoteCard from '../components/NoteCard';
+import AppButton from '../components/AppButton';
+import AppInput from '../components/AppInput';
 import StatusMessage from '../components/StatusMessage';
-import { noteCategories } from '../constants/theme';
 import { useNotes } from '../context/NotesContext';
 import { useTheme } from '../context/ThemeContext';
 import type { NoteCategory } from '../constants/theme';
@@ -32,9 +36,21 @@ const categoryIcons: Record<NoteCategory, keyof typeof Ionicons.glyphMap> = {
 
 export default function CategoriesScreen() {
   const { theme } = useTheme();
-  const { notes, loading, error } = useNotes();
+  const {
+    notes,
+    categories,
+    categoriesLoading,
+    categoriesError,
+    loading,
+    saving,
+    error,
+    addCategory,
+    clearError,
+  } = useNotes();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const [selectedCategory, setSelectedCategory] = useState<NoteCategory | null>(null);
+  const [categoryModalVisible, setCategoryModalVisible] = useState(false);
+  const [categoryName, setCategoryName] = useState('');
 
   const filteredNotes = useMemo(
     () =>
@@ -43,6 +59,15 @@ export default function CategoriesScreen() {
         .sort((first, second) => second.updatedAt.localeCompare(first.updatedAt)),
     [notes, selectedCategory],
   );
+
+  const handleAddCategory = async () => {
+    clearError();
+    const created = await addCategory(categoryName);
+    if (created) {
+      setCategoryName('');
+      setCategoryModalVisible(false);
+    }
+  };
 
   return (
     <SafeAreaView
@@ -62,13 +87,16 @@ export default function CategoriesScreen() {
           A little structure for all your thoughts.
         </Text>
 
-        <StatusMessage message={error} />
-        {loading ? (
-          <ActivityIndicator color={theme.colors.primary} style={styles.loading} />
+        <StatusMessage message={categoriesError ?? error} />
+        {loading || categoriesLoading ? (
+          <ActivityIndicator
+            color={theme.colors.primary}
+            style={styles.loading}
+          />
         ) : null}
 
         <View style={styles.categoryList}>
-          {noteCategories.map(category => {
+          {categories.map(category => {
             const count = notes.filter(note => note.category === category).length;
             const isSelected = selectedCategory === category;
 
@@ -103,7 +131,7 @@ export default function CategoriesScreen() {
                   ]}
                 >
                   <Ionicons
-                    name={categoryIcons[category]}
+                    name={categoryIcons[category] ?? 'pricetag-outline'}
                     size={19}
                     color={theme.colors.primary}
                   />
@@ -157,7 +185,110 @@ export default function CategoriesScreen() {
             )}
           </View>
         ) : null}
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Add a custom category"
+          onPress={() => {
+            clearError();
+            setCategoryModalVisible(true);
+          }}
+          style={({ pressed }) => [
+            styles.addCategoryButton,
+            {
+              backgroundColor: theme.colors.accentSoft,
+              borderColor: theme.colors.primary,
+            },
+            pressed && styles.pressed,
+          ]}
+        >
+          <Ionicons name="add-circle-outline" size={20} color={theme.colors.primary} />
+          <Text style={[styles.addCategoryText, { color: theme.colors.primary }]}>
+            Add Category
+          </Text>
+        </Pressable>
       </ScrollView>
+
+      <Modal
+        animationType="fade"
+        transparent
+        visible={categoryModalVisible}
+        onRequestClose={() => {
+          setCategoryModalVisible(false);
+          setCategoryName('');
+          clearError();
+        }}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={styles.modalOverlay}
+        >
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close add category dialog"
+            onPress={() => {
+              setCategoryModalVisible(false);
+              setCategoryName('');
+              clearError();
+            }}
+            style={StyleSheet.absoluteFill}
+          />
+          <ScrollView
+            contentContainerStyle={styles.modalScrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View
+              style={[
+                styles.modalCard,
+                {
+                  backgroundColor: theme.colors.surface,
+                  borderColor: theme.colors.border,
+                },
+              ]}
+            >
+              <Text style={[styles.modalTitle, { color: theme.colors.text }]}>
+                Add a category
+              </Text>
+              <Text style={[styles.modalDescription, { color: theme.colors.textSecondary }]}>
+                Create a space that fits the way you organize your notes.
+              </Text>
+              <AppInput
+                accessibilityLabel="Category name"
+                autoCapitalize="words"
+                maxLength={40}
+                onChangeText={setCategoryName}
+                onSubmitEditing={() => void handleAddCategory()}
+                placeholder="Category name"
+                returnKeyType="done"
+                value={categoryName}
+              />
+              <StatusMessage message={error} />
+              <AppButton
+                title="Save category"
+                onPress={() => void handleAddCategory()}
+                loading={saving}
+                disabled={!categoryName.trim()}
+                style={styles.modalSaveButton}
+              />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: saving }}
+                disabled={saving}
+                onPress={() => {
+                  setCategoryModalVisible(false);
+                  setCategoryName('');
+                  clearError();
+                }}
+                style={styles.modalCancelButton}
+              >
+                <Text style={[styles.modalCancelText, { color: theme.colors.textSecondary }]}>
+                  Cancel
+                </Text>
+              </Pressable>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -192,6 +323,21 @@ const styles = StyleSheet.create({
   categoryList: {
     gap: 10,
     marginTop: 25,
+  },
+  addCategoryButton: {
+    minHeight: 54,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderRadius: 17,
+    marginTop: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 9,
+  },
+  addCategoryText: {
+    fontSize: 14,
+    fontWeight: '700',
   },
   loading: {
     marginTop: 16,
@@ -244,5 +390,45 @@ const styles = StyleSheet.create({
   },
   noNotesText: {
     fontSize: 13,
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: '#00000066',
+  },
+  modalScrollContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingHorizontal: 22,
+    paddingVertical: 20,
+  },
+  modalCard: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
+    borderWidth: 1,
+    borderRadius: 22,
+    padding: 20,
+    gap: 12,
+  },
+  modalTitle: {
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  modalDescription: {
+    fontSize: 13,
+    lineHeight: 19,
+    marginBottom: 2,
+  },
+  modalSaveButton: {
+    marginTop: 3,
+  },
+  modalCancelButton: {
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  modalCancelText: {
+    fontSize: 14,
+    fontWeight: '600',
   },
 });

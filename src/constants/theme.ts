@@ -52,7 +52,7 @@ export const noteCategories = [
   'Other',
 ] as const;
 
-export type NoteCategory = (typeof noteCategories)[number];
+export type NoteCategory = (typeof noteCategories)[number] | (string & {});
 
 export type AppTheme = {
   colors: {

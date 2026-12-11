@@ -27,12 +27,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import AppButton from '../components/AppButton';
 import AppInput from '../components/AppInput';
 import StatusMessage from '../components/StatusMessage';
-import { noteCategories, noteColors, type NoteCategory, type NoteColor } from '../constants/theme';
+import { noteColors, type NoteCategory, type NoteColor } from '../constants/theme';
 import { useNotes } from '../context/NotesContext';
 import { useTheme } from '../context/ThemeContext';
 import { requestReminderPermission } from '../services/reminderService';
-import type { NoteDraft } from '../types/note';
+import type { ExpirationMinutes, NoteDraft } from '../types/note';
 import type { RootStackParamList } from '../types/navigation';
+import { getExpirationDate } from '../services/expirationService';
 
 type ReminderPickerMode = 'date' | 'time';
 
@@ -51,7 +52,15 @@ function getStartOfToday() {
 
 export default function NoteEditorScreen() {
   const { theme, isDarkMode } = useTheme();
-  const { notes, saveNote, deleteNote, error, saving, clearError } = useNotes();
+  const {
+    notes,
+    categories,
+    saveNote,
+    deleteNote,
+    error,
+    saving,
+    clearError,
+  } = useNotes();
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'NoteEditor'>>();
   const noteId = route.params?.noteId;
@@ -66,6 +75,9 @@ export default function NoteEditorScreen() {
     existingNote?.color ?? 'lavender',
   );
   const [isPinned, setIsPinned] = useState(existingNote?.isPinned ?? false);
+  const [expirationMinutes, setExpirationMinutes] =
+    useState<ExpirationMinutes | null>(existingNote?.expirationMinutes ?? null);
+  const [expirationChanged, setExpirationChanged] = useState(false);
   const [reminderEnabled, setReminderEnabled] = useState(
     existingNote?.reminderEnabled ?? false,
   );
@@ -194,6 +206,13 @@ export default function NoteEditorScreen() {
       isPinned,
       reminderEnabled,
       reminderAt: reminderEnabled ? reminderAt : null,
+      expirationMinutes,
+      expiresAt:
+        expirationMinutes === null
+          ? null
+          : existingNote && !expirationChanged
+            ? existingNote.expiresAt
+            : getExpirationDate(expirationMinutes),
     };
 
     const saved = await saveNote(noteId, draft);
@@ -232,7 +251,9 @@ export default function NoteEditorScreen() {
       color !== existingNote.color ||
       isPinned !== existingNote.isPinned ||
       reminderEnabled !== existingNote.reminderEnabled ||
-      reminderAt !== existingNote.reminderAt
+      reminderAt !== existingNote.reminderAt ||
+      expirationMinutes !== existingNote.expirationMinutes ||
+      expirationChanged
     : Boolean(
         title.trim() ||
           content.trim() ||
@@ -240,8 +261,20 @@ export default function NoteEditorScreen() {
           color !== 'lavender' ||
           isPinned ||
           reminderEnabled ||
-          reminderAt,
+          reminderAt ||
+          expirationMinutes !== null,
       );
+  const expirationDescription =
+    expirationMinutes === null
+      ? 'This note will stay saved'
+      : existingNote && !expirationChanged && existingNote.expiresAt
+        ? `Expires ${new Date(existingNote.expiresAt).toLocaleString(undefined, {
+            month: 'short',
+            day: 'numeric',
+            hour: 'numeric',
+            minute: '2-digit',
+          })}`
+        : `Automatically deletes ${expirationMinutes} minutes after saving`;
 
   const handleCancel = () => {
     if (!hasUnsavedChanges) {
@@ -329,7 +362,7 @@ export default function NoteEditorScreen() {
             Category
           </Text>
           <View style={styles.categoryList}>
-            {noteCategories.map(option => {
+            {categories.map(option => {
               const isSelected = category === option;
 
               return (
@@ -499,6 +532,68 @@ export default function NoteEditorScreen() {
                 </Pressable>
               </View>
             ) : null}
+            <View style={[styles.optionDivider, { backgroundColor: theme.colors.border }]} />
+            <View style={styles.expirationHeader}>
+              <View style={[styles.optionIcon, { backgroundColor: theme.colors.accentSoft }]}>
+                <Ionicons name="hourglass-outline" size={18} color={theme.colors.primary} />
+              </View>
+              <View style={styles.optionCopy}>
+                <Text style={[styles.optionTitle, { color: theme.colors.text }]}>
+                  Auto-delete
+                </Text>
+                <Text style={[styles.optionDescription, { color: theme.colors.textSecondary }]}>
+                  {expirationDescription}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.expirationControls}>
+              {(
+                [
+                  { label: '5 minutes', value: 5 },
+                  { label: '10 minutes', value: 10 },
+                  { label: '15 minutes', value: 15 },
+                  { label: 'Never', value: null },
+                ] as const
+              ).map(option => {
+                const isSelected = expirationMinutes === option.value;
+                return (
+                  <Pressable
+                    key={option.label}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected: isSelected, disabled: saving }}
+                    disabled={saving}
+                    onPress={() => {
+                      setExpirationMinutes(option.value);
+                      setExpirationChanged(true);
+                    }}
+                    style={[
+                      styles.expirationChoice,
+                      {
+                        backgroundColor: isSelected
+                          ? theme.colors.accentSoft
+                          : theme.colors.surfaceMuted,
+                        borderColor: isSelected
+                          ? theme.colors.primary
+                          : theme.colors.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.expirationChoiceText,
+                        {
+                          color: isSelected
+                            ? theme.colors.primary
+                            : theme.colors.textSecondary,
+                        },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
         </ScrollView>
         <View
@@ -694,14 +789,17 @@ const styles = StyleSheet.create({
     maxWidth: 760,
     alignSelf: 'center',
     paddingHorizontal: 22,
-    paddingTop: 12,
+    paddingTop: 16,
     paddingBottom: 25,
   },
   eyebrow: {
-    fontSize: 10,
+    minHeight: 20,
+    flexShrink: 0,
+    fontSize: 11,
     fontWeight: '800',
     letterSpacing: 1.2,
-    marginBottom: 12,
+    lineHeight: 16,
+    marginBottom: 14,
   },
   titleInput: {
     fontSize: 23,
@@ -762,12 +860,14 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     paddingHorizontal: 14,
     marginTop: 23,
+    paddingBottom: 3,
   },
   optionRow: {
-    minHeight: 72,
+    minHeight: 80,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 11,
+    paddingVertical: 10,
   },
   optionIcon: {
     width: 37,
@@ -778,6 +878,7 @@ const styles = StyleSheet.create({
   },
   optionCopy: {
     flex: 1,
+    justifyContent: 'center',
   },
   optionTitle: {
     fontSize: 13,
@@ -795,6 +896,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 9,
     paddingBottom: 13,
+  },
+  expirationHeader: {
+    minHeight: 74,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 11,
+    paddingVertical: 10,
+  },
+  expirationControls: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    paddingBottom: 13,
+  },
+  expirationChoice: {
+    minHeight: 42,
+    flexGrow: 1,
+    flexBasis: '40%',
+    borderWidth: 1,
+    borderRadius: 13,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  expirationChoiceText: {
+    fontSize: 12,
+    fontWeight: '700',
   },
   reminderChoice: {
     minHeight: 44,

@@ -48,6 +48,8 @@ service cloud.firestore {
           'isPinned',
           'reminderEnabled',
           'reminderAt',
+          'expirationMinutes',
+          'expiresAt',
           'createdAt',
           'updatedAt'
         ])
@@ -57,13 +59,10 @@ service cloud.firestore {
         && request.resource.data.title.size() <= 100
         && request.resource.data.content is string
         && request.resource.data.content.size() <= 100000
-        && request.resource.data.category in [
-          'Personal',
-          'Work',
-          'Ideas',
-          'Study',
-          'Other'
-        ]
+        && request.resource.data.category is string
+        && request.resource.data.category.size() > 0
+        && request.resource.data.category.size() <= 40
+        && request.resource.data.category.matches('.*\\S.*')
         && request.resource.data.color in [
           'lavender',
           'peach',
@@ -83,6 +82,28 @@ service cloud.firestore {
           || !('reminderAt' in request.resource.data)
           || request.resource.data.reminderAt is timestamp
         )
+        && (
+          !('expiresAt' in request.resource.data)
+          || request.resource.data.expiresAt == null
+          || request.resource.data.expiresAt is timestamp
+        )
+        && (
+          !('expirationMinutes' in request.resource.data)
+          || request.resource.data.expirationMinutes == null
+          || request.resource.data.expirationMinutes in [5, 10, 15]
+        )
+        && (
+          (!('expiresAt' in request.resource.data)
+            && !('expirationMinutes' in request.resource.data))
+          || ('expiresAt' in request.resource.data
+            && request.resource.data.expiresAt == null
+            && (!('expirationMinutes' in request.resource.data)
+              || request.resource.data.expirationMinutes == null))
+          || ('expiresAt' in request.resource.data
+            && request.resource.data.expiresAt is timestamp
+            && 'expirationMinutes' in request.resource.data
+            && request.resource.data.expirationMinutes in [5, 10, 15])
+        )
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp;
     }
@@ -94,6 +115,27 @@ service cloud.firestore {
         && validUserProfile(userId)
         && request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isOwner(userId);
+
+      match /categories/{categoryId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId)
+          && request.resource.data.keys().hasAll(['name', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 40
+          && request.resource.data.name.matches('.*\\S.*')
+          && request.resource.data.createdAt is timestamp;
+        allow update: if isOwner(userId)
+          && request.resource.data.keys().hasAll(['name', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['name', 'createdAt'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() > 0
+          && request.resource.data.name.size() <= 40
+          && request.resource.data.name.matches('.*\\S.*')
+          && request.resource.data.createdAt == resource.data.createdAt;
+        allow delete: if isOwner(userId);
+      }
     }
 
     match /notes/{noteId} {

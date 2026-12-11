@@ -1,10 +1,10 @@
 import {
   addDoc,
   collection,
-  deleteDoc,
   doc,
   onSnapshot,
   query,
+  runTransaction,
   serverTimestamp,
   Timestamp,
   updateDoc,
@@ -13,21 +13,43 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 
-import { noteCategories, noteColors } from '../constants/theme';
+import { noteColors } from '../constants/theme';
 import type { NoteCategory, NoteColor } from '../constants/theme';
 import { requireFirestore } from './firebase';
-import type { FirestoreNoteWrite, Note, NoteDraft } from '../types/note';
+import type {
+  ExpirationMinutes,
+  FirestoreNoteWrite,
+  Note,
+  NoteDraft,
+} from '../types/note';
+import { isExpiredAt } from './expirationService';
 import { FirebaseOperationError } from '../utils/firebaseErrors';
 
 function isNoteCategory(value: unknown): value is NoteCategory {
-  return noteCategories.some(category => category === value);
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    value.length <= 40
+  );
 }
 
 function isNoteColor(value: unknown): value is NoteColor {
   return Object.keys(noteColors).some(color => color === value);
 }
 
+function isExpirationMinutes(value: unknown): value is ExpirationMinutes {
+  return value === 5 || value === 10 || value === 15;
+}
+
 function toNote(id: string, data: DocumentData, expectedUserId: string): Note {
+  const expiresAt =
+    data.expiresAt instanceof Timestamp
+      ? data.expiresAt.toDate().toISOString()
+      : null;
+  const expirationMinutes = isExpirationMinutes(data.expirationMinutes)
+    ? data.expirationMinutes
+    : null;
+
   if (
     data.userId !== expectedUserId ||
     typeof data.title !== 'string' ||
@@ -39,6 +61,13 @@ function toNote(id: string, data: DocumentData, expectedUserId: string): Note {
     (data.reminderAt !== undefined &&
       data.reminderAt !== null &&
       !(data.reminderAt instanceof Timestamp)) ||
+    (data.expiresAt !== undefined &&
+      data.expiresAt !== null &&
+      !(data.expiresAt instanceof Timestamp)) ||
+    (data.expirationMinutes !== undefined &&
+      data.expirationMinutes !== null &&
+      !isExpirationMinutes(data.expirationMinutes)) ||
+    (expiresAt === null) !== (expirationMinutes === null) ||
     !(data.createdAt instanceof Timestamp) ||
     !(data.updatedAt instanceof Timestamp)
   ) {
@@ -61,6 +90,8 @@ function toNote(id: string, data: DocumentData, expectedUserId: string): Note {
       data.reminderAt instanceof Timestamp
         ? data.reminderAt.toDate().toISOString()
         : null,
+    expirationMinutes,
+    expiresAt,
     createdAt: data.createdAt.toDate().toISOString(),
     updatedAt: data.updatedAt.toDate().toISOString(),
   };
@@ -89,6 +120,7 @@ export function subscribeToUserNotes(
               userId,
             ),
           )
+          .filter(note => !isExpiredAt(note.expiresAt))
           .sort((first, second) =>
             second.updatedAt.localeCompare(first.updatedAt),
           );
@@ -112,6 +144,7 @@ export async function createUserNote(userId: string, draft: NoteDraft) {
     userId,
     ...draft,
     reminderAt: draft.reminderAt ? Timestamp.fromDate(new Date(draft.reminderAt)) : null,
+    expiresAt: draft.expiresAt ? Timestamp.fromDate(new Date(draft.expiresAt)) : null,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
@@ -130,6 +163,7 @@ export async function updateUserNote(
     userId,
     ...draft,
     reminderAt: draft.reminderAt ? Timestamp.fromDate(new Date(draft.reminderAt)) : null,
+    expiresAt: draft.expiresAt ? Timestamp.fromDate(new Date(draft.expiresAt)) : null,
     updatedAt: serverTimestamp(),
   });
 }
@@ -148,8 +182,26 @@ export async function updateUserNotePin(
   });
 }
 
-export async function deleteUserNote(noteId: string) {
+export async function deleteUserNote(userId: string, noteId: string) {
   const database = requireFirestore();
+  const noteReference = doc(database, 'notes', noteId);
 
-  await deleteDoc(doc(database, 'notes', noteId));
+  await runTransaction(database, async transaction => {
+    const noteSnapshot = await transaction.get(noteReference);
+    if (!noteSnapshot.exists()) {
+      throw new FirebaseOperationError(
+        'not-found',
+        'The note to delete does not exist.',
+      );
+    }
+
+    if (noteSnapshot.data().userId !== userId) {
+      throw new FirebaseOperationError(
+        'permission-denied',
+        'Cannot delete a note owned by another user.',
+      );
+    }
+
+    transaction.delete(noteReference);
+  });
 }

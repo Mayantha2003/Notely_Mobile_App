@@ -318,10 +318,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
   },
   settingRow: {
-    minHeight: 74,
+    minHeight: 82,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
+    paddingVertical: 10,
   },
   settingIcon: {
     width: 39,
