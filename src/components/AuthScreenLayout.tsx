@@ -32,7 +32,8 @@ export default function AuthScreenLayout({
   error,
   success,
 }: AuthScreenLayoutProps) {
-  const { theme } = useTheme();
+  const { theme, error: themeError } = useTheme();
+  const displayedError = error ?? themeError;
 
   return (
     <SafeAreaView
@@ -40,7 +41,7 @@ export default function AuthScreenLayout({
       style={[styles.safeArea, { backgroundColor: theme.colors.background }]}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboard}
       >
         <ScrollView
@@ -70,7 +71,7 @@ export default function AuthScreenLayout({
               </Text>
             </View>
 
-            {error ? <StatusMessage message={error} /> : null}
+            {displayedError ? <StatusMessage message={displayedError} /> : null}
             {success ? <StatusMessage message={success} tone="success" /> : null}
 
             <View style={styles.form}>{children}</View>

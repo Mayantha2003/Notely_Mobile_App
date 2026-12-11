@@ -49,7 +49,11 @@ export default function CategoriesScreen() {
       edges={['top']}
       style={[styles.safeArea, { backgroundColor: theme.colors.background }]}
     >
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.eyebrow, { color: theme.colors.primary }]}>
           YOUR LIBRARY
         </Text>
@@ -72,6 +76,7 @@ export default function CategoriesScreen() {
               <Pressable
                 key={category}
                 accessibilityRole="button"
+                accessibilityLabel={`${category}, ${count} ${count === 1 ? 'note' : 'notes'}`}
                 accessibilityState={{ selected: isSelected }}
                 onPress={() =>
                   setSelectedCategory(current =>

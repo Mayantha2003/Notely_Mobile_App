@@ -56,8 +56,12 @@ export default function NoteCard({
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={note.isPinned ? 'Unpin note' : 'Pin note'}
-            hitSlop={10}
-            onPress={onTogglePin}
+            accessibilityState={{ selected: note.isPinned }}
+            hitSlop={4}
+            onPress={event => {
+              event.stopPropagation();
+              onTogglePin();
+            }}
             style={styles.pinButton}
           >
             <Ionicons
@@ -123,12 +127,12 @@ const styles = StyleSheet.create({
     lineHeight: 23,
   },
   pinButton: {
-    width: 28,
-    height: 28,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: -4,
-    marginRight: -4,
+    marginTop: -8,
+    marginRight: -8,
   },
   preview: {
     fontSize: 13,

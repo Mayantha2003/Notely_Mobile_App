@@ -13,39 +13,41 @@ type AppInputProps = TextInputProps & {
   rightAccessory?: React.ReactNode;
 };
 
-export default function AppInput({
-  icon,
-  rightAccessory,
-  style,
-  ...props
-}: AppInputProps) {
-  const { theme } = useTheme();
+type NativeTextInputRef = React.ComponentRef<typeof TextInput>;
 
-  return (
-    <View
-      style={[
-        styles.container,
-        {
-          backgroundColor: theme.colors.surface,
-          borderColor: theme.colors.border,
-        },
-      ]}
-    >
-      {icon}
+const AppInput = React.forwardRef<NativeTextInputRef, AppInputProps>(
+  function AppInput({ icon, rightAccessory, style, ...props }, ref) {
+    const { theme } = useTheme();
 
-      <TextInput
-        placeholderTextColor={theme.colors.textSecondary}
+    return (
+      <View
         style={[
-          styles.input,
-          { color: theme.colors.text },
-          style,
+          styles.container,
+          {
+            backgroundColor: theme.colors.surface,
+            borderColor: theme.colors.border,
+          },
         ]}
-        {...props}
-      />
-      {rightAccessory}
-    </View>
-  );
-}
+      >
+        {icon}
+
+        <TextInput
+          ref={ref}
+          placeholderTextColor={theme.colors.textSecondary}
+          style={[
+            styles.input,
+            { color: theme.colors.text },
+            style,
+          ]}
+          {...props}
+        />
+        {rightAccessory}
+      </View>
+    );
+  },
+);
+
+export default AppInput;
 
 const styles = StyleSheet.create({
   container: {

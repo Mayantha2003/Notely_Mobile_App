@@ -112,6 +112,23 @@ export default function HomeScreen() {
           }
           onChangeText={setSearch}
           placeholder="Search your notes"
+          rightAccessory={
+            search ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Clear search"
+                hitSlop={4}
+                onPress={() => setSearch('')}
+                style={styles.clearSearchButton}
+              >
+                <Ionicons
+                  name="close-circle"
+                  size={19}
+                  color={theme.colors.textSecondary}
+                />
+              </Pressable>
+            ) : null
+          }
           returnKeyType="search"
           value={search}
         />
@@ -125,12 +142,6 @@ export default function HomeScreen() {
             <Text style={styles.promptDescription}>
               Keep your thoughts clear, one note at a time.
             </Text>
-            <AppButton
-              title="Create a note"
-              onPress={() => openEditor()}
-              style={styles.promptButton}
-              textColor={theme.colors.primaryStrong}
-            />
           </View>
           <View style={styles.promptIcon}>
             <Ionicons name="sparkles-outline" size={25} color="#FFFFFF" />
@@ -154,8 +165,10 @@ export default function HomeScreen() {
           ) : pinnedNotes.length > 0 ? (
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel="See all pinned notes"
               onPress={() => navigation.navigate('MainTabs', { screen: 'Pinned' })}
               hitSlop={8}
+              style={styles.seeAllButton}
             >
               <Text style={[styles.seeAll, { color: theme.colors.primary }]}>
                 See all
@@ -291,8 +304,8 @@ const styles = StyleSheet.create({
     letterSpacing: -0.5,
   },
   createButton: {
-    width: 42,
-    height: 42,
+    width: 44,
+    height: 44,
     borderRadius: 15,
     alignItems: 'center',
     justifyContent: 'center',
@@ -317,12 +330,18 @@ const styles = StyleSheet.create({
   searchIcon: {
     marginRight: 10,
   },
+  clearSearchButton: {
+    width: 36,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   promptCard: {
     marginTop: 19,
     marginBottom: 30,
     padding: 20,
     borderRadius: 24,
-    minHeight: 205,
+    minHeight: 155,
     overflow: 'hidden',
     flexDirection: 'row',
   },
@@ -350,14 +369,6 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     marginTop: 6,
-  },
-  promptButton: {
-    backgroundColor: '#FFFFFF',
-    minHeight: 39,
-    borderRadius: 12,
-    paddingHorizontal: 15,
-    marginTop: 15,
-    alignSelf: 'flex-start',
   },
   promptIcon: {
     position: 'absolute',
@@ -388,6 +399,11 @@ const styles = StyleSheet.create({
   seeAll: {
     fontSize: 13,
     fontWeight: '700',
+  },
+  seeAllButton: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   horizontalNotes: {
     paddingBottom: 4,

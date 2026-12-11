@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Switch,
   Text,
+  TextInput,
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -49,6 +50,7 @@ export default function NoteEditorScreen() {
     existingNote?.reminderEnabled ?? false,
   );
   const [titleError, setTitleError] = useState(false);
+  const contentInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const handleSave = async () => {
     clearError();
@@ -97,20 +99,54 @@ export default function NoteEditorScreen() {
     );
   };
 
+  const hasUnsavedChanges = existingNote
+    ? title !== existingNote.title ||
+      content !== existingNote.content ||
+      category !== existingNote.category ||
+      color !== existingNote.color ||
+      isPinned !== existingNote.isPinned ||
+      reminderEnabled !== existingNote.reminderEnabled
+    : Boolean(
+        title.trim() ||
+          content.trim() ||
+          category !== 'Personal' ||
+          color !== 'lavender' ||
+          isPinned ||
+          reminderEnabled,
+      );
+
+  const handleCancel = () => {
+    if (!hasUnsavedChanges) {
+      navigation.goBack();
+      return;
+    }
+
+    Alert.alert('Discard changes?', 'Your note edits will be lost.', [
+      { text: 'Keep editing', style: 'cancel' },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => navigation.goBack(),
+      },
+    ]);
+  };
+
   return (
     <SafeAreaView
       edges={['top', 'bottom']}
       style={[styles.safeArea, { backgroundColor: theme.colors.background }]}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
         style={styles.keyboardAvoiding}
       >
         <View style={styles.topBar}>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Cancel and go back"
-            onPress={() => navigation.goBack()}
+            accessibilityState={{ disabled: saving }}
+            disabled={saving}
+            onPress={handleCancel}
             style={[styles.backButton, { backgroundColor: theme.colors.surface }]}
           >
             <Ionicons name="chevron-back" size={22} color={theme.colors.text} />
@@ -122,6 +158,7 @@ export default function NoteEditorScreen() {
         </View>
 
         <ScrollView
+          style={styles.formScroll}
           contentContainerStyle={styles.content}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
@@ -137,6 +174,7 @@ export default function NoteEditorScreen() {
               setTitle(value);
               if (value.trim()) setTitleError(false);
             }}
+            onSubmitEditing={() => contentInputRef.current?.focus()}
             placeholder="Give your note a title"
             returnKeyType="next"
             style={styles.titleInput}
@@ -153,6 +191,7 @@ export default function NoteEditorScreen() {
             multiline
             onChangeText={setContent}
             placeholder="Start with the thought you want to remember..."
+            ref={contentInputRef}
             style={styles.contentInput}
             textAlignVertical="top"
             value={content}
@@ -283,36 +322,49 @@ export default function NoteEditorScreen() {
               />
             </View>
           </View>
-
+        </ScrollView>
+        <View
+          style={[
+            styles.actions,
+            { backgroundColor: theme.colors.background, borderTopColor: theme.colors.border },
+          ]}
+        >
           <AppButton
             title={existingNote ? 'Save changes' : 'Save note'}
             onPress={() => void handleSave()}
             loading={saving}
             style={styles.saveButton}
           />
-          {existingNote ? (
+          <View style={styles.secondaryActions}>
+            {existingNote ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityState={{ disabled: saving }}
+                onPress={handleDelete}
+                disabled={saving}
+                style={styles.deleteButton}
+              >
+                <Ionicons name="trash-outline" size={16} color={theme.colors.danger} />
+                <Text style={[styles.deleteText, { color: theme.colors.danger }]}>
+                  Delete note
+                </Text>
+              </Pressable>
+            ) : (
+              <View style={styles.actionSpacer} />
+            )}
             <Pressable
               accessibilityRole="button"
-              onPress={handleDelete}
+              accessibilityState={{ disabled: saving }}
               disabled={saving}
-              style={styles.deleteButton}
+              onPress={handleCancel}
+              style={styles.cancelButton}
             >
-              <Ionicons name="trash-outline" size={16} color={theme.colors.danger} />
-              <Text style={[styles.deleteText, { color: theme.colors.danger }]}>
-                Delete note
+              <Text style={[styles.cancelText, { color: theme.colors.textSecondary }]}>
+                Cancel
               </Text>
             </Pressable>
-          ) : null}
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => navigation.goBack()}
-            style={styles.cancelButton}
-          >
-            <Text style={[styles.cancelText, { color: theme.colors.textSecondary }]}>
-              Cancel
-            </Text>
-          </Pressable>
-        </ScrollView>
+          </View>
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -333,8 +385,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   backButton: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: 14,
@@ -344,7 +396,10 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   topBarSpacer: {
-    width: 38,
+    width: 44,
+  },
+  formScroll: {
+    flex: 1,
   },
   content: {
     width: '100%',
@@ -392,7 +447,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 99,
     paddingHorizontal: 13,
-    paddingVertical: 9,
+    minHeight: 44,
+    justifyContent: 'center',
   },
   categoryText: {
     fontSize: 12,
@@ -406,8 +462,8 @@ const styles = StyleSheet.create({
     gap: 13,
   },
   colorSwatch: {
-    width: 38,
-    height: 38,
+    width: 44,
+    height: 44,
     borderRadius: 14,
     borderWidth: 2,
     alignItems: 'center',
@@ -448,19 +504,35 @@ const styles = StyleSheet.create({
     marginLeft: 48,
   },
   saveButton: {
-    marginTop: 22,
+    marginTop: 0,
   },
-  cancelButton: {
-    padding: 13,
+  actions: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: 22,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
+  secondaryActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
     alignItems: 'center',
   },
+  actionSpacer: {
+    flex: 1,
+  },
+  cancelButton: {
+    minHeight: 44,
+    minWidth: 72,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   deleteButton: {
+    minHeight: 44,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 7,
-    padding: 12,
-    marginTop: 2,
+    paddingHorizontal: 12,
   },
   deleteText: {
     fontSize: 13,

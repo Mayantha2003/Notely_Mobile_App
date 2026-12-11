@@ -1,5 +1,11 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useNavigation,
@@ -28,6 +34,9 @@ export default function RegisterScreen() {
   const [confirmPassword, setConfirmPassword] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  const emailInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
+  const confirmPasswordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const clearFeedback = () => {
     setFormError(null);
@@ -95,11 +104,13 @@ export default function RegisterScreen() {
         accessibilityLabel="Full name"
         autoCapitalize="words"
         autoComplete="name"
+        editable={!working}
         onChangeText={value => {
           setFullName(value);
           if (formError) setFormError(null);
         }}
         placeholder="Full name"
+        onSubmitEditing={() => emailInputRef.current?.focus()}
         returnKeyType="next"
         textContentType="name"
         value={fullName}
@@ -118,12 +129,15 @@ export default function RegisterScreen() {
         autoCapitalize="none"
         autoComplete="email"
         autoCorrect={false}
+        editable={!working}
         keyboardType="email-address"
         onChangeText={value => {
           setEmail(value);
           if (formError) setFormError(null);
         }}
         placeholder="Email address"
+        onSubmitEditing={() => passwordInputRef.current?.focus()}
+        ref={emailInputRef}
         returnKeyType="next"
         textContentType="emailAddress"
         value={email}
@@ -140,11 +154,14 @@ export default function RegisterScreen() {
       <PasswordInput
         accessibilityLabel="Password"
         autoComplete="new-password"
+        editable={!working}
+        onSubmitEditing={() => confirmPasswordInputRef.current?.focus()}
         onChangeText={value => {
           setPassword(value);
           if (formError) setFormError(null);
         }}
         placeholder="Create password (8+ characters)"
+        ref={passwordInputRef}
         returnKeyType="next"
         value={password}
       />
@@ -152,11 +169,14 @@ export default function RegisterScreen() {
       <PasswordInput
         accessibilityLabel="Confirm password"
         autoComplete="new-password"
+        editable={!working}
+        onSubmitEditing={() => void handleRegister()}
         onChangeText={value => {
           setConfirmPassword(value);
           if (formError) setFormError(null);
         }}
         placeholder="Confirm password"
+        ref={confirmPasswordInputRef}
         returnKeyType="done"
         value={confirmPassword}
       />

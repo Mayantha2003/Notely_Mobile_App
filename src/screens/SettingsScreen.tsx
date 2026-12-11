@@ -2,6 +2,8 @@ import React from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,20 +13,73 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
 
+import StatusMessage from '../components/StatusMessage';
 import { useTheme } from '../context/ThemeContext';
 import { useAuth } from '../context/AuthContext';
 import { useNotes } from '../context/NotesContext';
-import StatusMessage from '../components/StatusMessage';
 
 export default function SettingsScreen() {
-  const { theme, isDarkMode, toggleTheme } = useTheme();
+  const { theme, isDarkMode, toggleTheme, error: themeError } = useTheme();
   const { user, logout, error: authError, clearError } = useAuth();
   const { error: notesError } = useNotes();
   const [loggingOut, setLoggingOut] = React.useState(false);
+  const [notificationsGranted, setNotificationsGranted] = React.useState<boolean | null>(null);
+  const [notificationError, setNotificationError] = React.useState<string | null>(null);
+  const [checkingNotifications, setCheckingNotifications] = React.useState(false);
 
-  const showPlaceholder = (title: string) => {
-    Alert.alert(title, 'This setting will be available in a future update.');
+  const manageNotifications = async () => {
+    if (Platform.OS === 'web') {
+      Alert.alert('Notifications', 'Local notifications are available in the Notely mobile app.');
+      return;
+    }
+
+    setCheckingNotifications(true);
+    setNotificationError(null);
+
+    try {
+      if (Platform.OS === 'android') {
+        await Notifications.setNotificationChannelAsync('default', {
+          name: 'Notely reminders',
+          importance: AndroidImportance.DEFAULT,
+        });
+      }
+
+      const currentPermission = await Notifications.getPermissionsAsync();
+      const permission = currentPermission.granted
+        ? currentPermission
+        : await Notifications.requestPermissionsAsync();
+      setNotificationsGranted(permission.granted);
+
+      if (permission.granted) {
+        Alert.alert(
+          'Notifications enabled',
+          'Notely can now send local notifications when reminders are scheduled.',
+        );
+      } else {
+        Alert.alert(
+          'Notifications are off',
+          'Enable notifications in your device settings to receive reminders.',
+          [
+            { text: 'Not now', style: 'cancel' },
+            {
+              text: 'Open settings',
+              onPress: () => {
+                void Linking.openSettings().catch(() => {
+                  setNotificationError('Could not open device settings. Please open them manually.');
+                });
+              },
+            },
+          ],
+        );
+      }
+    } catch {
+      setNotificationError('Could not check notification permissions. Please try again.');
+    } finally {
+      setCheckingNotifications(false);
+    }
   };
 
   const confirmSignOut = () => {
@@ -58,7 +113,7 @@ export default function SettingsScreen() {
           A few details to make Notely feel like yours.
         </Text>
 
-        <StatusMessage message={authError ?? notesError} />
+        <StatusMessage message={authError ?? notesError ?? themeError ?? notificationError} />
 
         <Text style={[styles.groupTitle, { color: theme.colors.textSecondary }]}>
           APPEARANCE
@@ -107,17 +162,16 @@ export default function SettingsScreen() {
           <SettingRow
             icon="notifications-outline"
             title="Notifications"
-            description="Manage reminders and updates"
-            onPress={() => showPlaceholder('Notifications')}
+            description={
+              notificationsGranted === true
+                ? 'Local notifications are enabled'
+                : notificationsGranted === false
+                  ? 'Tap to allow local notifications'
+                  : 'Manage local notification access'
+            }
+            onPress={() => void manageNotifications()}
             theme={theme}
-          />
-          <View style={[styles.divider, { backgroundColor: theme.colors.border }]} />
-          <SettingRow
-            icon="color-palette-outline"
-            title="App appearance"
-            description="Theme and display preferences"
-            onPress={() => showPlaceholder('App appearance')}
-            theme={theme}
+            loading={checkingNotifications}
           />
         </View>
 
@@ -197,6 +251,7 @@ function SettingRow({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityState={{ disabled: loading, busy: loading }}
       disabled={loading}
       onPress={onPress}
       style={({ pressed }) => [styles.settingRow, pressed && styles.pressed]}
@@ -285,10 +340,6 @@ const styles = StyleSheet.create({
   settingDescription: {
     fontSize: 11,
     marginTop: 4,
-  },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: 51,
   },
   pressed: {
     opacity: 0.75,

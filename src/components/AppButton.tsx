@@ -31,6 +31,9 @@ export default function AppButton({
 
   return (
     <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: disabled || loading, busy: loading }}
       style={[
         styles.button,
         { backgroundColor: theme.colors.primary },

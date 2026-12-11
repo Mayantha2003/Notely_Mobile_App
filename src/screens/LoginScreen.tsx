@@ -1,5 +1,11 @@
-import React, { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useRef, useState } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import {
   useNavigation,
@@ -27,6 +33,7 @@ export default function LoginScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [working, setWorking] = useState(false);
+  const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const clearFeedback = () => {
     setFormError(null);
@@ -105,6 +112,7 @@ export default function LoginScreen() {
         autoCapitalize="none"
         autoComplete="email"
         autoCorrect={false}
+        editable={!working}
         keyboardType="email-address"
         onChangeText={value => {
           setEmail(value);
@@ -112,6 +120,7 @@ export default function LoginScreen() {
           if (success) setSuccess(null);
         }}
         placeholder="Email address"
+        onSubmitEditing={() => passwordInputRef.current?.focus()}
         returnKeyType="next"
         textContentType="emailAddress"
         value={email}
@@ -128,17 +137,21 @@ export default function LoginScreen() {
       <PasswordInput
         accessibilityLabel="Password"
         autoComplete="current-password"
+        editable={!working}
+        onSubmitEditing={() => void handleLogin()}
         onChangeText={value => {
           setPassword(value);
           if (formError) setFormError(null);
         }}
         placeholder="Password"
+        ref={passwordInputRef}
         returnKeyType="done"
         value={password}
       />
 
       <Pressable
         accessibilityRole="button"
+        accessibilityState={{ disabled: working || !firebaseConfigured }}
         disabled={working || !firebaseConfigured}
         onPress={() => void handlePasswordReset()}
         style={styles.forgotButton}
@@ -165,7 +178,9 @@ const styles = StyleSheet.create({
   },
   forgotButton: {
     alignSelf: 'flex-end',
-    paddingVertical: 5,
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: 4,
   },
   forgotText: {
     fontSize: 13,

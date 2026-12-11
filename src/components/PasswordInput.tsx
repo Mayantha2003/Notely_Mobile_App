@@ -1,5 +1,10 @@
 import React, { useState } from 'react';
-import { Pressable, type TextInputProps } from 'react-native';
+import {
+  Pressable,
+  StyleSheet,
+  TextInput,
+  type TextInputProps,
+} from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 import AppInput from './AppInput';
@@ -12,46 +17,69 @@ type PasswordInputProps = {
   value: string;
   autoComplete?: TextInputProps['autoComplete'];
   returnKeyType?: 'done' | 'next';
-  onSubmitEditing?: () => void;
+  onSubmitEditing?: TextInputProps['onSubmitEditing'];
+  editable?: TextInputProps['editable'];
 };
 
-export default function PasswordInput({
-  accessibilityLabel,
-  onChangeText,
-  placeholder,
-  value,
-  autoComplete = 'password',
-  returnKeyType = 'done',
-  onSubmitEditing,
-}: PasswordInputProps) {
-  const [visible, setVisible] = useState(false);
-  const { theme } = useTheme();
+const PasswordInput = React.forwardRef<
+  React.ComponentRef<typeof TextInput>,
+  PasswordInputProps
+>(
+  function PasswordInput({
+    accessibilityLabel,
+    onChangeText,
+    placeholder,
+    value,
+    autoComplete = 'password',
+    returnKeyType = 'done',
+    onSubmitEditing,
+    editable,
+  }, ref) {
+    const [visible, setVisible] = useState(false);
+    const { theme } = useTheme();
 
-  return (
-    <AppInput
-      accessibilityLabel={accessibilityLabel}
-      autoCapitalize="none"
-      autoComplete={autoComplete}
-      onChangeText={onChangeText}
-      onSubmitEditing={onSubmitEditing}
-      placeholder={placeholder}
-      rightAccessory={
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={visible ? 'Hide password' : 'Show password'}
-          hitSlop={10}
-          onPress={() => setVisible(current => !current)}
-        >
-          <Ionicons
-            name={visible ? 'eye-off-outline' : 'eye-outline'}
-            size={20}
-            color={theme.colors.textSecondary}
-          />
-        </Pressable>
-      }
-      returnKeyType={returnKeyType}
-      secureTextEntry={!visible}
-      value={value}
-    />
-  );
-}
+    return (
+      <AppInput
+        ref={ref}
+        accessibilityLabel={accessibilityLabel}
+        autoCapitalize="none"
+        autoComplete={autoComplete}
+        editable={editable}
+        onChangeText={onChangeText}
+        onSubmitEditing={onSubmitEditing}
+        placeholder={placeholder}
+        rightAccessory={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={visible ? 'Hide password' : 'Show password'}
+            accessibilityState={{ disabled: editable === false }}
+            disabled={editable === false}
+            hitSlop={10}
+            onPress={() => setVisible(current => !current)}
+            style={styles.visibilityButton}
+          >
+            <Ionicons
+              name={visible ? 'eye-off-outline' : 'eye-outline'}
+              size={20}
+              color={theme.colors.textSecondary}
+            />
+          </Pressable>
+        }
+        returnKeyType={returnKeyType}
+        secureTextEntry={!visible}
+        value={value}
+      />
+    );
+  },
+);
+
+export default PasswordInput;
+
+const styles = StyleSheet.create({
+  visibilityButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});

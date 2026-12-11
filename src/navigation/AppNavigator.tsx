@@ -77,7 +77,7 @@ function MainTabs() {
 }
 
 export default function AppNavigator() {
-  const { theme, isDarkMode } = useTheme();
+  const { theme, isDarkMode, loading: themeLoading } = useTheme();
   const { user, loading } = useAuth();
   const baseTheme = isDarkMode ? DarkTheme : DefaultTheme;
   const navigationTheme = {
@@ -96,7 +96,7 @@ export default function AppNavigator() {
   return (
     <NavigationContainer theme={navigationTheme}>
       <StatusBar style={isDarkMode ? 'light' : 'dark'} />
-      {loading ? (
+      {loading || themeLoading ? (
         <AuthLoadingScreen />
       ) : user ? (
         <AppStack.Navigator
