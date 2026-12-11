@@ -150,7 +150,16 @@ export function AuthProvider({ children }: AuthProviderProps) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, error, clearError, login, register, logout, resetPassword }}
+      value={{
+        user,
+        loading,
+        error,
+        clearError,
+        login,
+        register,
+        logout,
+        resetPassword,
+      }}
     >
       {children}
     </AuthContext.Provider>

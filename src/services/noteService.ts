@@ -36,6 +36,9 @@ function toNote(id: string, data: DocumentData, expectedUserId: string): Note {
     !isNoteColor(data.color) ||
     typeof data.isPinned !== 'boolean' ||
     typeof data.reminderEnabled !== 'boolean' ||
+    (data.reminderAt !== undefined &&
+      data.reminderAt !== null &&
+      !(data.reminderAt instanceof Timestamp)) ||
     !(data.createdAt instanceof Timestamp) ||
     !(data.updatedAt instanceof Timestamp)
   ) {
@@ -54,6 +57,10 @@ function toNote(id: string, data: DocumentData, expectedUserId: string): Note {
     color: data.color,
     isPinned: data.isPinned,
     reminderEnabled: data.reminderEnabled,
+    reminderAt:
+      data.reminderAt instanceof Timestamp
+        ? data.reminderAt.toDate().toISOString()
+        : null,
     createdAt: data.createdAt.toDate().toISOString(),
     updatedAt: data.updatedAt.toDate().toISOString(),
   };
@@ -104,6 +111,7 @@ export async function createUserNote(userId: string, draft: NoteDraft) {
   const note: FirestoreNoteWrite = {
     userId,
     ...draft,
+    reminderAt: draft.reminderAt ? Timestamp.fromDate(new Date(draft.reminderAt)) : null,
     createdAt: timestamp,
     updatedAt: timestamp,
   };
@@ -121,6 +129,7 @@ export async function updateUserNote(
   await updateDoc(doc(database, 'notes', noteId), {
     userId,
     ...draft,
+    reminderAt: draft.reminderAt ? Timestamp.fromDate(new Date(draft.reminderAt)) : null,
     updatedAt: serverTimestamp(),
   });
 }

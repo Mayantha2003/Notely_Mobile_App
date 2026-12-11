@@ -36,6 +36,10 @@ yarn-error.*
 !.env.example
 .env*.local
 
+# Firebase native configuration
+/GoogleService-Info.plist
+/google-services.json
+
 # typescript
 *.tsbuildinfo
 

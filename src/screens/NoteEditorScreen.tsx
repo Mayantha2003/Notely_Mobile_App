@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import {
   Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -12,6 +13,9 @@ import {
   View,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import DateTimePicker, {
+  type DateTimePickerEvent,
+} from '@react-native-community/datetimepicker';
 import {
   useNavigation,
   useRoute,
@@ -26,8 +30,24 @@ import StatusMessage from '../components/StatusMessage';
 import { noteCategories, noteColors, type NoteCategory, type NoteColor } from '../constants/theme';
 import { useNotes } from '../context/NotesContext';
 import { useTheme } from '../context/ThemeContext';
+import { requestReminderPermission } from '../services/reminderService';
 import type { NoteDraft } from '../types/note';
 import type { RootStackParamList } from '../types/navigation';
+
+type ReminderPickerMode = 'date' | 'time';
+
+function getDefaultReminderDate() {
+  const date = new Date(Date.now() + 60 * 60 * 1000);
+  date.setSeconds(0, 0);
+  date.setMinutes(Math.ceil(date.getMinutes() / 5) * 5);
+  return date;
+}
+
+function getStartOfToday() {
+  const date = new Date();
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
 
 export default function NoteEditorScreen() {
   const { theme, isDarkMode } = useTheme();
@@ -49,16 +69,121 @@ export default function NoteEditorScreen() {
   const [reminderEnabled, setReminderEnabled] = useState(
     existingNote?.reminderEnabled ?? false,
   );
+  const [reminderAt, setReminderAt] = useState<string | null>(
+    existingNote?.reminderAt ?? null,
+  );
+  const [reminderError, setReminderError] = useState<string | null>(null);
+  const [pickerMode, setPickerMode] = useState<ReminderPickerMode | null>(null);
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const [pickerDraft, setPickerDraft] = useState<Date>(() => {
+    const savedDate = existingNote?.reminderAt
+      ? new Date(existingNote.reminderAt)
+      : null;
+    return savedDate && Number.isFinite(savedDate.getTime())
+      ? savedDate
+      : getDefaultReminderDate();
+  });
   const [titleError, setTitleError] = useState(false);
   const contentInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
+  const handleReminderToggle = async (enabled: boolean) => {
+    setReminderError(null);
+    if (!enabled) {
+      setReminderEnabled(false);
+      setReminderAt(null);
+      setPickerMode(null);
+      setPickerVisible(false);
+      return;
+    }
+
+    try {
+      const permissionGranted = await requestReminderPermission();
+      if (!permissionGranted) {
+        setReminderError(
+          Platform.OS === 'web'
+            ? 'Local reminders are available in the Notely mobile app.'
+            : 'Notification permission was denied. Allow notifications in device Settings to use reminders.',
+        );
+        return;
+      }
+
+      const savedDate = reminderAt ? new Date(reminderAt) : null;
+      const nextDate =
+        savedDate &&
+        Number.isFinite(savedDate.getTime()) &&
+        savedDate.getTime() > Date.now()
+          ? savedDate
+          : getDefaultReminderDate();
+
+      setReminderEnabled(true);
+      setPickerDraft(nextDate);
+      setPickerMode('date');
+      setPickerVisible(Platform.OS === 'ios');
+    } catch {
+      setReminderError('Could not request notification permission. Please try again.');
+    }
+  };
+
+  const openReminderPicker = (mode: ReminderPickerMode) => {
+    const savedDate = reminderAt ? new Date(reminderAt) : null;
+    const nextDate =
+      savedDate &&
+      Number.isFinite(savedDate.getTime()) &&
+      savedDate.getTime() > Date.now()
+        ? savedDate
+        : getDefaultReminderDate();
+    setPickerDraft(nextDate);
+    setPickerMode(mode);
+    setPickerVisible(Platform.OS === 'ios');
+  };
+
+  const handleAndroidPickerChange = (
+    event: DateTimePickerEvent,
+    selectedDate?: Date,
+  ) => {
+    setPickerMode(null);
+    if (event.type !== 'set' || !selectedDate) {
+      return;
+    }
+    if (!Number.isFinite(selectedDate.getTime())) {
+      setReminderError('Choose a valid date and time for this reminder.');
+      return;
+    }
+    setReminderAt(selectedDate.toISOString());
+    setReminderError(null);
+  };
+
+  const handleIosPickerDone = () => {
+    if (!Number.isFinite(pickerDraft.getTime())) {
+      setReminderError('Choose a valid date and time for this reminder.');
+      return;
+    }
+    setReminderAt(pickerDraft.toISOString());
+    setReminderError(null);
+    setPickerVisible(false);
+    setPickerMode(null);
+  };
+
   const handleSave = async () => {
     clearError();
+    setReminderError(null);
     const trimmedTitle = title.trim();
 
     if (!trimmedTitle) {
       setTitleError(true);
       return;
+    }
+
+    if (reminderEnabled) {
+      const reminderTime = reminderAt ? new Date(reminderAt).getTime() : Number.NaN;
+      if (!Number.isFinite(reminderTime)) {
+        setReminderError('Choose a valid date and time for this reminder.');
+        return;
+      }
+      if (reminderTime <= Date.now()) {
+        setReminderError('Choose a reminder time in the future.');
+        return;
+      }
     }
 
     const draft: NoteDraft = {
@@ -68,6 +193,7 @@ export default function NoteEditorScreen() {
       color,
       isPinned,
       reminderEnabled,
+      reminderAt: reminderEnabled ? reminderAt : null,
     };
 
     const saved = await saveNote(noteId, draft);
@@ -105,14 +231,16 @@ export default function NoteEditorScreen() {
       category !== existingNote.category ||
       color !== existingNote.color ||
       isPinned !== existingNote.isPinned ||
-      reminderEnabled !== existingNote.reminderEnabled
+      reminderEnabled !== existingNote.reminderEnabled ||
+      reminderAt !== existingNote.reminderAt
     : Boolean(
         title.trim() ||
           content.trim() ||
           category !== 'Personal' ||
           color !== 'lavender' ||
           isPinned ||
-          reminderEnabled,
+          reminderEnabled ||
+          reminderAt,
       );
 
   const handleCancel = () => {
@@ -163,7 +291,7 @@ export default function NoteEditorScreen() {
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
         >
-          <StatusMessage message={error} />
+          <StatusMessage message={reminderError ?? error} />
           <Text style={[styles.eyebrow, { color: theme.colors.primary }]}>
             YOUR THOUGHTS, YOUR SPACE
           </Text>
@@ -310,17 +438,67 @@ export default function NoteEditorScreen() {
                   Reminder
                 </Text>
                 <Text style={[styles.optionDescription, { color: theme.colors.textSecondary }]}>
-                  {reminderEnabled ? 'Reminder option is on' : 'Add a reminder later'}
+                  {reminderEnabled
+                    ? reminderAt
+                      ? 'Reminder date and time selected'
+                      : 'Choose when Notely should remind you'
+                    : 'Choose a date and time later'}
                 </Text>
               </View>
               <Switch
                 accessibilityLabel="Enable reminder"
                 value={reminderEnabled}
-                onValueChange={setReminderEnabled}
+                onValueChange={value => void handleReminderToggle(value)}
+                disabled={saving}
                 trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
                 thumbColor={theme.colors.white}
               />
             </View>
+            {reminderEnabled ? (
+              <View style={styles.reminderControls}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose reminder date"
+                  disabled={saving}
+                  onPress={() => openReminderPicker('date')}
+                  style={[
+                    styles.reminderChoice,
+                    { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                  ]}
+                >
+                  <Ionicons name="calendar-outline" size={17} color={theme.colors.primary} />
+                  <Text style={[styles.reminderChoiceText, { color: theme.colors.text }]}>
+                    {reminderAt && Number.isFinite(new Date(reminderAt).getTime())
+                      ? new Date(reminderAt).toLocaleDateString(undefined, {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })
+                      : 'Choose date'}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Choose reminder time"
+                  disabled={saving}
+                  onPress={() => openReminderPicker('time')}
+                  style={[
+                    styles.reminderChoice,
+                    { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                  ]}
+                >
+                  <Ionicons name="time-outline" size={17} color={theme.colors.primary} />
+                  <Text style={[styles.reminderChoiceText, { color: theme.colors.text }]}>
+                    {reminderAt && Number.isFinite(new Date(reminderAt).getTime())
+                      ? new Date(reminderAt).toLocaleTimeString(undefined, {
+                          hour: 'numeric',
+                          minute: '2-digit',
+                        })
+                      : 'Choose time'}
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
           </View>
         </ScrollView>
         <View
@@ -365,6 +543,116 @@ export default function NoteEditorScreen() {
             </Pressable>
           </View>
         </View>
+        {Platform.OS !== 'ios' && pickerMode ? (
+          <DateTimePicker
+            value={pickerDraft}
+            mode={pickerMode}
+            minimumDate={pickerMode === 'date' ? getStartOfToday() : undefined}
+            onChange={handleAndroidPickerChange}
+          />
+        ) : null}
+        {Platform.OS === 'ios' ? (
+          <Modal
+            animationType="slide"
+            transparent
+            visible={pickerVisible}
+            onRequestClose={() => {
+              setPickerVisible(false);
+              setPickerMode(null);
+            }}
+          >
+            <View style={styles.pickerOverlay}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Close date and time picker"
+                onPress={() => {
+                  setPickerVisible(false);
+                  setPickerMode(null);
+                }}
+                style={StyleSheet.absoluteFill}
+              />
+              <View
+                style={[
+                  styles.pickerSheet,
+                  { backgroundColor: theme.colors.surface },
+                ]}
+              >
+                <View style={styles.pickerHeader}>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={() => {
+                      setPickerVisible(false);
+                      setPickerMode(null);
+                    }}
+                    style={styles.pickerHeaderButton}
+                  >
+                    <Text style={[styles.pickerCancel, { color: theme.colors.textSecondary }]}>
+                      Cancel
+                    </Text>
+                  </Pressable>
+                  <Text style={[styles.pickerTitle, { color: theme.colors.text }]}>
+                    Reminder
+                  </Text>
+                  <Pressable
+                    accessibilityRole="button"
+                    onPress={handleIosPickerDone}
+                    style={styles.pickerHeaderButton}
+                  >
+                    <Text style={[styles.pickerDone, { color: theme.colors.primary }]}>
+                      Done
+                    </Text>
+                  </Pressable>
+                </View>
+                <View style={styles.pickerModeRow}>
+                  {(['date', 'time'] as const).map(mode => (
+                    <Pressable
+                      key={mode}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected: pickerMode === mode }}
+                      onPress={() => setPickerMode(mode)}
+                      style={[
+                        styles.pickerModeButton,
+                        {
+                          backgroundColor:
+                            pickerMode === mode
+                              ? theme.colors.accentSoft
+                              : theme.colors.surface,
+                          borderColor:
+                            pickerMode === mode
+                              ? theme.colors.primary
+                              : theme.colors.border,
+                        },
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.pickerModeText,
+                          {
+                            color:
+                              pickerMode === mode
+                                ? theme.colors.primary
+                                : theme.colors.textSecondary,
+                          },
+                        ]}
+                      >
+                        {mode === 'date' ? 'Date' : 'Time'}
+                      </Text>
+                    </Pressable>
+                  ))}
+                </View>
+                {pickerMode ? (
+                  <DateTimePicker
+                    value={pickerDraft}
+                    mode={pickerMode}
+                    display="spinner"
+                    minimumDate={pickerMode === 'date' ? getStartOfToday() : undefined}
+                    onValueChange={(_event, selectedDate) => setPickerDraft(selectedDate)}
+                  />
+                ) : null}
+              </View>
+            </View>
+          </Modal>
+        ) : null}
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
@@ -502,6 +790,78 @@ const styles = StyleSheet.create({
   optionDivider: {
     height: StyleSheet.hairlineWidth,
     marginLeft: 48,
+  },
+  reminderControls: {
+    flexDirection: 'row',
+    gap: 9,
+    paddingBottom: 13,
+  },
+  reminderChoice: {
+    minHeight: 44,
+    flex: 1,
+    borderWidth: 1,
+    borderRadius: 13,
+    paddingHorizontal: 10,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+  reminderChoiceText: {
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  pickerOverlay: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    backgroundColor: '#00000066',
+  },
+  pickerSheet: {
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    paddingBottom: 28,
+  },
+  pickerHeader: {
+    minHeight: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+  },
+  pickerHeaderButton: {
+    minHeight: 44,
+    minWidth: 58,
+    justifyContent: 'center',
+  },
+  pickerTitle: {
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  pickerCancel: {
+    fontSize: 14,
+  },
+  pickerDone: {
+    fontSize: 14,
+    fontWeight: '700',
+    textAlign: 'right',
+  },
+  pickerModeRow: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    gap: 10,
+    paddingHorizontal: 20,
+  },
+  pickerModeButton: {
+    minWidth: 90,
+    minHeight: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderRadius: 12,
+  },
+  pickerModeText: {
+    fontSize: 13,
+    fontWeight: '600',
   },
   saveButton: {
     marginTop: 0,

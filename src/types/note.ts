@@ -10,6 +10,7 @@ export type Note = {
   color: NoteColor;
   isPinned: boolean;
   reminderEnabled: boolean;
+  reminderAt: string | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -24,14 +25,16 @@ export interface FirestoreNoteDocument {
   color: NoteColor;
   isPinned: boolean;
   reminderEnabled: boolean;
+  reminderAt: Timestamp | null;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
 
 export type FirestoreNoteWrite = Omit<
   FirestoreNoteDocument,
-  'createdAt' | 'updatedAt'
+  'createdAt' | 'updatedAt' | 'reminderAt'
 > & {
+  reminderAt: Timestamp | null;
   createdAt: FieldValue;
   updatedAt: FieldValue;
 };

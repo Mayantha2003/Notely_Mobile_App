@@ -16,6 +16,7 @@ import {
   updateUserNote,
   updateUserNotePin,
 } from '../services/noteService';
+import { reconcileNoteReminders } from '../services/reminderService';
 import type { Note, NoteDraft } from '../types/note';
 import { getFirebaseErrorMessage } from '../utils/firebaseErrors';
 
@@ -57,6 +58,22 @@ export function NotesProvider({ children }: NotesProviderProps) {
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
+    if (authLoading) {
+      return;
+    }
+
+    void reconcileNoteReminders([]).catch(reminderError => {
+      setNotesState(current => ({
+        ...current,
+        error:
+          reminderError instanceof Error
+            ? reminderError.message
+            : 'Could not clear local note reminders.',
+      }));
+    });
+  }, [authLoading, userId]);
+
+  useEffect(() => {
     if (authLoading || !userId) {
       return;
     }
@@ -69,6 +86,15 @@ export function NotesProvider({ children }: NotesProviderProps) {
           notes: nextNotes,
           loading: false,
           error: null,
+        });
+        void reconcileNoteReminders(nextNotes).catch(reminderError => {
+          setNotesState(current => ({
+            ...current,
+            error:
+              reminderError instanceof Error
+                ? reminderError.message
+                : 'Could not synchronize local note reminders.',
+          }));
         });
       },
       listenerError => {

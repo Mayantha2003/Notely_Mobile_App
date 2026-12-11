@@ -47,6 +47,7 @@ service cloud.firestore {
           'color',
           'isPinned',
           'reminderEnabled',
+          'reminderAt',
           'createdAt',
           'updatedAt'
         ])
@@ -72,6 +73,16 @@ service cloud.firestore {
         ]
         && request.resource.data.isPinned is bool
         && request.resource.data.reminderEnabled is bool
+        && (
+          !('reminderAt' in request.resource.data)
+          || request.resource.data.reminderAt == null
+          || request.resource.data.reminderAt is timestamp
+        )
+        && (
+          !request.resource.data.reminderEnabled
+          || !('reminderAt' in request.resource.data)
+          || request.resource.data.reminderAt is timestamp
+        )
         && request.resource.data.createdAt is timestamp
         && request.resource.data.updatedAt is timestamp;
     }
