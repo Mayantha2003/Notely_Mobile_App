@@ -1,3 +1,4 @@
+
 import React, { useRef, useState } from 'react';
 import {
   Alert,
@@ -100,6 +101,7 @@ export default function NoteEditorScreen() {
 
   const handleReminderToggle = async (enabled: boolean) => {
     setReminderError(null);
+
     if (!enabled) {
       setReminderEnabled(false);
       setReminderAt(null);
@@ -110,6 +112,7 @@ export default function NoteEditorScreen() {
 
     try {
       const permissionGranted = await requestReminderPermission();
+
       if (!permissionGranted) {
         setReminderError(
           Platform.OS === 'web'
@@ -132,7 +135,9 @@ export default function NoteEditorScreen() {
       setPickerMode('date');
       setPickerVisible(Platform.OS === 'ios');
     } catch {
-      setReminderError('Could not request notification permission. Please try again.');
+      setReminderError(
+        'Could not request notification permission. Please try again.',
+      );
     }
   };
 
@@ -144,6 +149,7 @@ export default function NoteEditorScreen() {
       savedDate.getTime() > Date.now()
         ? savedDate
         : getDefaultReminderDate();
+
     setPickerDraft(nextDate);
     setPickerMode(mode);
     setPickerVisible(Platform.OS === 'ios');
@@ -154,13 +160,16 @@ export default function NoteEditorScreen() {
     selectedDate?: Date,
   ) => {
     setPickerMode(null);
+
     if (event.type !== 'set' || !selectedDate) {
       return;
     }
+
     if (!Number.isFinite(selectedDate.getTime())) {
       setReminderError('Choose a valid date and time for this reminder.');
       return;
     }
+
     setReminderAt(selectedDate.toISOString());
     setReminderError(null);
   };
@@ -170,6 +179,7 @@ export default function NoteEditorScreen() {
       setReminderError('Choose a valid date and time for this reminder.');
       return;
     }
+
     setReminderAt(pickerDraft.toISOString());
     setReminderError(null);
     setPickerVisible(false);
@@ -179,6 +189,7 @@ export default function NoteEditorScreen() {
   const handleSave = async () => {
     clearError();
     setReminderError(null);
+
     const trimmedTitle = title.trim();
 
     if (!trimmedTitle) {
@@ -187,11 +198,15 @@ export default function NoteEditorScreen() {
     }
 
     if (reminderEnabled) {
-      const reminderTime = reminderAt ? new Date(reminderAt).getTime() : Number.NaN;
+      const reminderTime = reminderAt
+        ? new Date(reminderAt).getTime()
+        : Number.NaN;
+
       if (!Number.isFinite(reminderTime)) {
         setReminderError('Choose a valid date and time for this reminder.');
         return;
       }
+
       if (reminderTime <= Date.now()) {
         setReminderError('Choose a reminder time in the future.');
         return;
@@ -216,6 +231,7 @@ export default function NoteEditorScreen() {
     };
 
     const saved = await saveNote(noteId, draft);
+
     if (saved) {
       navigation.goBack();
     }
@@ -264,6 +280,7 @@ export default function NoteEditorScreen() {
           reminderAt ||
           expirationMinutes !== null,
       );
+
   const expirationDescription =
     expirationMinutes === null
       ? 'This note will stay saved'
@@ -308,13 +325,18 @@ export default function NoteEditorScreen() {
             accessibilityState={{ disabled: saving }}
             disabled={saving}
             onPress={handleCancel}
-            style={[styles.backButton, { backgroundColor: theme.colors.surface }]}
+            style={[
+              styles.backButton,
+              { backgroundColor: theme.colors.surface },
+            ]}
           >
             <Ionicons name="chevron-back" size={22} color={theme.colors.text} />
           </Pressable>
+
           <Text style={[styles.topBarTitle, { color: theme.colors.text }]}>
             {existingNote ? 'Edit note' : 'New note'}
           </Text>
+
           <View style={styles.topBarSpacer} />
         </View>
 
@@ -325,9 +347,11 @@ export default function NoteEditorScreen() {
           showsVerticalScrollIndicator={false}
         >
           <StatusMessage message={reminderError ?? error} />
+
           <Text style={[styles.eyebrow, { color: theme.colors.primary }]}>
             YOUR THOUGHTS, YOUR SPACE
           </Text>
+
           <AppInput
             accessibilityLabel="Note title"
             maxLength={100}
@@ -341,6 +365,7 @@ export default function NoteEditorScreen() {
             style={styles.titleInput}
             value={title}
           />
+
           {titleError ? (
             <Text style={[styles.errorText, { color: theme.colors.danger }]}>
               Add a title before saving.
@@ -361,6 +386,7 @@ export default function NoteEditorScreen() {
           <Text style={[styles.sectionTitle, { color: theme.colors.text }]}>
             Category
           </Text>
+
           <View style={styles.categoryList}>
             {categories.map(option => {
               const isSelected = category === option;
@@ -400,13 +426,21 @@ export default function NoteEditorScreen() {
             })}
           </View>
 
-          <Text style={[styles.sectionTitle, styles.colorTitle, { color: theme.colors.text }]}>
+          <Text
+            style={[
+              styles.sectionTitle,
+              styles.colorTitle,
+              { color: theme.colors.text },
+            ]}
+          >
             Note color
           </Text>
+
           <View style={styles.colorList}>
             {(Object.keys(noteColors) as NoteColor[]).map(option => {
               const isSelected = color === option;
-              const backgroundColor = noteColors[option][isDarkMode ? 'dark' : 'light'];
+              const backgroundColor =
+                noteColors[option][isDarkMode ? 'dark' : 'light'];
 
               return (
                 <Pressable
@@ -419,12 +453,18 @@ export default function NoteEditorScreen() {
                     styles.colorSwatch,
                     {
                       backgroundColor,
-                      borderColor: isSelected ? theme.colors.primary : theme.colors.border,
+                      borderColor: isSelected
+                        ? theme.colors.primary
+                        : theme.colors.border,
                     },
                   ]}
                 >
                   {isSelected ? (
-                    <Ionicons name="checkmark" size={18} color={theme.colors.primary} />
+                    <Ionicons
+                      name="checkmark"
+                      size={18}
+                      color={theme.colors.primary}
+                    />
                   ) : null}
                 </Pressable>
               );
@@ -434,43 +474,85 @@ export default function NoteEditorScreen() {
           <View
             style={[
               styles.optionsCard,
-              { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+              {
+                backgroundColor: theme.colors.surface,
+                borderColor: theme.colors.border,
+              },
             ]}
           >
             <View style={styles.optionRow}>
-              <View style={[styles.optionIcon, { backgroundColor: theme.colors.accentSoft }]}>
-                <Ionicons name="pin-outline" size={18} color={theme.colors.primary} />
+              <View
+                style={[
+                  styles.optionIcon,
+                  { backgroundColor: theme.colors.accentSoft },
+                ]}
+              >
+                <Ionicons
+                  name="pin-outline"
+                  size={18}
+                  color={theme.colors.primary}
+                />
               </View>
+
               <View style={styles.optionCopy}>
                 <Text style={[styles.optionTitle, { color: theme.colors.text }]}>
                   Pin this note
                 </Text>
-                <Text style={[styles.optionDescription, { color: theme.colors.textSecondary }]}>
+                <Text
+                  style={[
+                    styles.optionDescription,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
                   Keep it close on your Home screen
                 </Text>
               </View>
-              <Switch
-                accessibilityLabel="Pin this note"
-                value={isPinned}
-                onValueChange={setIsPinned}
-                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-                thumbColor={theme.colors.white}
-              />
+
+              <View style={styles.switchSlot}>
+                <Switch
+                  accessibilityLabel="Pin this note"
+                  value={isPinned}
+                  onValueChange={setIsPinned}
+                  trackColor={{
+                    false: theme.colors.border,
+                    true: theme.colors.primary,
+                  }}
+                  thumbColor={theme.colors.white}
+                />
+              </View>
             </View>
-            <View style={[styles.optionDivider, { backgroundColor: theme.colors.border }]} />
+
+            <View
+              style={[
+                styles.optionDivider,
+                { backgroundColor: theme.colors.border },
+              ]}
+            />
+
             <View style={styles.optionRow}>
-              <View style={[styles.optionIcon, { backgroundColor: theme.colors.accentSoft }]}>
+              <View
+                style={[
+                  styles.optionIcon,
+                  { backgroundColor: theme.colors.accentSoft },
+                ]}
+              >
                 <Ionicons
                   name="notifications-outline"
                   size={18}
                   color={theme.colors.primary}
                 />
               </View>
+
               <View style={styles.optionCopy}>
                 <Text style={[styles.optionTitle, { color: theme.colors.text }]}>
                   Reminder
                 </Text>
-                <Text style={[styles.optionDescription, { color: theme.colors.textSecondary }]}>
+                <Text
+                  style={[
+                    styles.optionDescription,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
                   {reminderEnabled
                     ? reminderAt
                       ? 'Reminder date and time selected'
@@ -478,15 +560,22 @@ export default function NoteEditorScreen() {
                     : 'Choose a date and time later'}
                 </Text>
               </View>
-              <Switch
-                accessibilityLabel="Enable reminder"
-                value={reminderEnabled}
-                onValueChange={value => void handleReminderToggle(value)}
-                disabled={saving}
-                trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-                thumbColor={theme.colors.white}
-              />
+
+              <View style={styles.switchSlot}>
+                <Switch
+                  accessibilityLabel="Enable reminder"
+                  value={reminderEnabled}
+                  onValueChange={value => void handleReminderToggle(value)}
+                  disabled={saving}
+                  trackColor={{
+                    false: theme.colors.border,
+                    true: theme.colors.primary,
+                  }}
+                  thumbColor={theme.colors.white}
+                />
+              </View>
             </View>
+
             {reminderEnabled ? (
               <View style={styles.reminderControls}>
                 <Pressable
@@ -496,12 +585,25 @@ export default function NoteEditorScreen() {
                   onPress={() => openReminderPicker('date')}
                   style={[
                     styles.reminderChoice,
-                    { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                    {
+                      backgroundColor: theme.colors.surfaceMuted,
+                      borderColor: theme.colors.border,
+                    },
                   ]}
                 >
-                  <Ionicons name="calendar-outline" size={17} color={theme.colors.primary} />
-                  <Text style={[styles.reminderChoiceText, { color: theme.colors.text }]}>
-                    {reminderAt && Number.isFinite(new Date(reminderAt).getTime())
+                  <Ionicons
+                    name="calendar-outline"
+                    size={17}
+                    color={theme.colors.primary}
+                  />
+                  <Text
+                    style={[
+                      styles.reminderChoiceText,
+                      { color: theme.colors.text },
+                    ]}
+                  >
+                    {reminderAt &&
+                    Number.isFinite(new Date(reminderAt).getTime())
                       ? new Date(reminderAt).toLocaleDateString(undefined, {
                           month: 'short',
                           day: 'numeric',
@@ -510,6 +612,7 @@ export default function NoteEditorScreen() {
                       : 'Choose date'}
                   </Text>
                 </Pressable>
+
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Choose reminder time"
@@ -517,12 +620,25 @@ export default function NoteEditorScreen() {
                   onPress={() => openReminderPicker('time')}
                   style={[
                     styles.reminderChoice,
-                    { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.border },
+                    {
+                      backgroundColor: theme.colors.surfaceMuted,
+                      borderColor: theme.colors.border,
+                    },
                   ]}
                 >
-                  <Ionicons name="time-outline" size={17} color={theme.colors.primary} />
-                  <Text style={[styles.reminderChoiceText, { color: theme.colors.text }]}>
-                    {reminderAt && Number.isFinite(new Date(reminderAt).getTime())
+                  <Ionicons
+                    name="time-outline"
+                    size={17}
+                    color={theme.colors.primary}
+                  />
+                  <Text
+                    style={[
+                      styles.reminderChoiceText,
+                      { color: theme.colors.text },
+                    ]}
+                  >
+                    {reminderAt &&
+                    Number.isFinite(new Date(reminderAt).getTime())
                       ? new Date(reminderAt).toLocaleTimeString(undefined, {
                           hour: 'numeric',
                           minute: '2-digit',
@@ -532,20 +648,43 @@ export default function NoteEditorScreen() {
                 </Pressable>
               </View>
             ) : null}
-            <View style={[styles.optionDivider, { backgroundColor: theme.colors.border }]} />
+
+            <View
+              style={[
+                styles.optionDivider,
+                { backgroundColor: theme.colors.border },
+              ]}
+            />
+
             <View style={styles.expirationHeader}>
-              <View style={[styles.optionIcon, { backgroundColor: theme.colors.accentSoft }]}>
-                <Ionicons name="hourglass-outline" size={18} color={theme.colors.primary} />
+              <View
+                style={[
+                  styles.optionIcon,
+                  { backgroundColor: theme.colors.accentSoft },
+                ]}
+              >
+                <Ionicons
+                  name="hourglass-outline"
+                  size={18}
+                  color={theme.colors.primary}
+                />
               </View>
+
               <View style={styles.optionCopy}>
                 <Text style={[styles.optionTitle, { color: theme.colors.text }]}>
                   Auto-delete
                 </Text>
-                <Text style={[styles.optionDescription, { color: theme.colors.textSecondary }]}>
+                <Text
+                  style={[
+                    styles.optionDescription,
+                    { color: theme.colors.textSecondary },
+                  ]}
+                >
                   {expirationDescription}
                 </Text>
               </View>
             </View>
+
             <View style={styles.expirationControls}>
               {(
                 [
@@ -556,11 +695,15 @@ export default function NoteEditorScreen() {
                 ] as const
               ).map(option => {
                 const isSelected = expirationMinutes === option.value;
+
                 return (
                   <Pressable
                     key={option.label}
                     accessibilityRole="button"
-                    accessibilityState={{ selected: isSelected, disabled: saving }}
+                    accessibilityState={{
+                      selected: isSelected,
+                      disabled: saving,
+                    }}
                     disabled={saving}
                     onPress={() => {
                       setExpirationMinutes(option.value);
@@ -596,10 +739,14 @@ export default function NoteEditorScreen() {
             </View>
           </View>
         </ScrollView>
+
         <View
           style={[
             styles.actions,
-            { backgroundColor: theme.colors.background, borderTopColor: theme.colors.border },
+            {
+              backgroundColor: theme.colors.background,
+              borderTopColor: theme.colors.border,
+            },
           ]}
         >
           <AppButton
@@ -608,7 +755,13 @@ export default function NoteEditorScreen() {
             loading={saving}
             style={styles.saveButton}
           />
-          <View style={styles.secondaryActions}>
+
+          <View
+            style={[
+              styles.secondaryActions,
+              !existingNote && styles.newNoteSecondaryActions,
+            ]}
+          >
             {existingNote ? (
               <Pressable
                 accessibilityRole="button"
@@ -617,14 +770,19 @@ export default function NoteEditorScreen() {
                 disabled={saving}
                 style={styles.deleteButton}
               >
-                <Ionicons name="trash-outline" size={16} color={theme.colors.danger} />
-                <Text style={[styles.deleteText, { color: theme.colors.danger }]}>
+                <Ionicons
+                  name="trash-outline"
+                  size={16}
+                  color={theme.colors.danger}
+                />
+                <Text
+                  style={[styles.deleteText, { color: theme.colors.danger }]}
+                >
                   Delete note
                 </Text>
               </Pressable>
-            ) : (
-              <View style={styles.actionSpacer} />
-            )}
+            ) : null}
+
             <Pressable
               accessibilityRole="button"
               accessibilityState={{ disabled: saving }}
@@ -632,20 +790,29 @@ export default function NoteEditorScreen() {
               onPress={handleCancel}
               style={styles.cancelButton}
             >
-              <Text style={[styles.cancelText, { color: theme.colors.textSecondary }]}>
+              <Text
+                style={[
+                  styles.cancelText,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
                 Cancel
               </Text>
             </Pressable>
           </View>
         </View>
+
         {Platform.OS !== 'ios' && pickerMode ? (
           <DateTimePicker
             value={pickerDraft}
             mode={pickerMode}
-            minimumDate={pickerMode === 'date' ? getStartOfToday() : undefined}
+            minimumDate={
+              pickerMode === 'date' ? getStartOfToday() : undefined
+            }
             onChange={handleAndroidPickerChange}
           />
         ) : null}
+
         {Platform.OS === 'ios' ? (
           <Modal
             animationType="slide"
@@ -666,6 +833,7 @@ export default function NoteEditorScreen() {
                 }}
                 style={StyleSheet.absoluteFill}
               />
+
               <View
                 style={[
                   styles.pickerSheet,
@@ -681,23 +849,38 @@ export default function NoteEditorScreen() {
                     }}
                     style={styles.pickerHeaderButton}
                   >
-                    <Text style={[styles.pickerCancel, { color: theme.colors.textSecondary }]}>
+                    <Text
+                      style={[
+                        styles.pickerCancel,
+                        { color: theme.colors.textSecondary },
+                      ]}
+                    >
                       Cancel
                     </Text>
                   </Pressable>
-                  <Text style={[styles.pickerTitle, { color: theme.colors.text }]}>
+
+                  <Text
+                    style={[styles.pickerTitle, { color: theme.colors.text }]}
+                  >
                     Reminder
                   </Text>
+
                   <Pressable
                     accessibilityRole="button"
                     onPress={handleIosPickerDone}
                     style={styles.pickerHeaderButton}
                   >
-                    <Text style={[styles.pickerDone, { color: theme.colors.primary }]}>
+                    <Text
+                      style={[
+                        styles.pickerDone,
+                        { color: theme.colors.primary },
+                      ]}
+                    >
                       Done
                     </Text>
                   </Pressable>
                 </View>
+
                 <View style={styles.pickerModeRow}>
                   {(['date', 'time'] as const).map(mode => (
                     <Pressable
@@ -735,13 +918,18 @@ export default function NoteEditorScreen() {
                     </Pressable>
                   ))}
                 </View>
+
                 {pickerMode ? (
                   <DateTimePicker
                     value={pickerDraft}
                     mode={pickerMode}
                     display="spinner"
-                    minimumDate={pickerMode === 'date' ? getStartOfToday() : undefined}
-                    onValueChange={(_event, selectedDate) => setPickerDraft(selectedDate)}
+                    minimumDate={
+                      pickerMode === 'date' ? getStartOfToday() : undefined
+                    }
+                    onValueChange={(_event, selectedDate) =>
+                      setPickerDraft(selectedDate)
+                    }
                   />
                 ) : null}
               </View>
@@ -866,6 +1054,7 @@ const styles = StyleSheet.create({
     minHeight: 80,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 11,
     paddingVertical: 10,
   },
@@ -887,6 +1076,12 @@ const styles = StyleSheet.create({
   optionDescription: {
     fontSize: 11,
     marginTop: 4,
+  },
+  switchSlot: {
+    minWidth: 52,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   optionDivider: {
     height: StyleSheet.hairlineWidth,
@@ -992,21 +1187,29 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   saveButton: {
+    width: '100%',
+    maxWidth: 480,
+    alignSelf: 'center',
     marginTop: 0,
   },
   actions: {
+    width: '100%',
+    maxWidth: 760,
+    alignSelf: 'center',
     borderTopWidth: StyleSheet.hairlineWidth,
     paddingHorizontal: 22,
-    paddingTop: 12,
-    paddingBottom: 8,
+    paddingTop: 14,
+    paddingBottom: 12,
   },
   secondaryActions: {
+    minHeight: 48,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    marginTop: 4,
   },
-  actionSpacer: {
-    flex: 1,
+  newNoteSecondaryActions: {
+    justifyContent: 'center',
   },
   cancelButton: {
     minHeight: 44,

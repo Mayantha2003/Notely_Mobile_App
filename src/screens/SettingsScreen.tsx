@@ -1,3 +1,4 @@
+
 import React from 'react';
 import {
   ActivityIndicator,
@@ -25,14 +26,21 @@ export default function SettingsScreen() {
   const { theme, isDarkMode, toggleTheme, error: themeError } = useTheme();
   const { user, logout, error: authError, clearError } = useAuth();
   const { error: notesError } = useNotes();
+
   const [loggingOut, setLoggingOut] = React.useState(false);
-  const [notificationsGranted, setNotificationsGranted] = React.useState<boolean | null>(null);
-  const [notificationError, setNotificationError] = React.useState<string | null>(null);
-  const [checkingNotifications, setCheckingNotifications] = React.useState(false);
+  const [notificationsGranted, setNotificationsGranted] =
+    React.useState<boolean | null>(null);
+  const [notificationError, setNotificationError] =
+    React.useState<string | null>(null);
+  const [checkingNotifications, setCheckingNotifications] =
+    React.useState(false);
 
   const manageNotifications = async () => {
     if (Platform.OS === 'web') {
-      Alert.alert('Notifications', 'Local notifications are available in the Notely mobile app.');
+      Alert.alert(
+        'Notifications',
+        'Local notifications are available in the Notely mobile app.',
+      );
       return;
     }
 
@@ -51,6 +59,7 @@ export default function SettingsScreen() {
       const permission = currentPermission.granted
         ? currentPermission
         : await Notifications.requestPermissionsAsync();
+
       setNotificationsGranted(permission.granted);
 
       if (permission.granted) {
@@ -68,7 +77,9 @@ export default function SettingsScreen() {
               text: 'Open settings',
               onPress: () => {
                 void Linking.openSettings().catch(() => {
-                  setNotificationError('Could not open device settings. Please open them manually.');
+                  setNotificationError(
+                    'Could not open device settings. Please open them manually.',
+                  );
                 });
               },
             },
@@ -76,87 +87,142 @@ export default function SettingsScreen() {
         );
       }
     } catch {
-      setNotificationError('Could not check notification permissions. Please try again.');
+      setNotificationError(
+        'Could not check notification permissions. Please try again.',
+      );
     } finally {
       setCheckingNotifications(false);
     }
   };
 
   const confirmSignOut = () => {
-    Alert.alert('Sign out of Notely?', 'Your notes will be available when you sign in again.', [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Sign out',
-        style: 'destructive',
-        onPress: () => {
-          clearError();
-          setLoggingOut(true);
-          void logout().then(signedOut => {
-            if (!signedOut) setLoggingOut(false);
-          });
+    Alert.alert(
+      'Sign out of Notely?',
+      'Your notes will be available when you sign in again.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Sign out',
+          style: 'destructive',
+          onPress: () => {
+            clearError();
+            setLoggingOut(true);
+
+            void logout().then(signedOut => {
+              if (!signedOut) setLoggingOut(false);
+            });
+          },
         },
-      },
-    ]);
+      ],
+    );
   };
 
   return (
     <SafeAreaView
       edges={['top']}
-      style={[styles.safeArea, { backgroundColor: theme.colors.background }]}
+      style={[
+        styles.safeArea,
+        { backgroundColor: theme.colors.background },
+      ]}
     >
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+      >
         <Text style={[styles.eyebrow, { color: theme.colors.primary }]}>
           MAKE IT YOURS
         </Text>
-        <Text style={[styles.title, { color: theme.colors.text }]}>Settings</Text>
+
+        <Text style={[styles.title, { color: theme.colors.text }]}>
+          Settings
+        </Text>
+
         <Text style={[styles.subtitle, { color: theme.colors.textSecondary }]}>
           A few details to make Notely feel like yours.
         </Text>
 
-        <StatusMessage message={authError ?? notesError ?? themeError ?? notificationError} />
+        <StatusMessage
+          message={
+            authError ?? notesError ?? themeError ?? notificationError
+          }
+        />
 
         <Text style={[styles.groupTitle, { color: theme.colors.textSecondary }]}>
           APPEARANCE
         </Text>
+
         <View
           style={[
             styles.settingsCard,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
           ]}
         >
           <View style={styles.settingRow}>
-            <View style={[styles.settingIcon, { backgroundColor: theme.colors.accentSoft }]}>
+            <View
+              style={[
+                styles.settingIcon,
+                { backgroundColor: theme.colors.accentSoft },
+              ]}
+            >
               <Ionicons
                 name={isDarkMode ? 'moon' : 'sunny-outline'}
                 size={19}
                 color={theme.colors.primary}
               />
             </View>
+
             <View style={styles.settingCopy}>
-              <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
+              <Text
+                style={[styles.settingTitle, { color: theme.colors.text }]}
+              >
                 Dark mode
               </Text>
-              <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
+
+              <Text
+                style={[
+                  styles.settingDescription,
+                  { color: theme.colors.textSecondary },
+                ]}
+              >
                 Easier on the eyes in low light
               </Text>
             </View>
-            <Switch
-              accessibilityLabel="Dark mode"
-              value={isDarkMode}
-              onValueChange={toggleTheme}
-              trackColor={{ false: theme.colors.border, true: theme.colors.primary }}
-              thumbColor={theme.colors.white}
-            />
+
+            <View style={styles.switchSlot}>
+              <Switch
+                accessibilityLabel="Dark mode"
+                value={isDarkMode}
+                onValueChange={toggleTheme}
+                trackColor={{
+                  false: theme.colors.border,
+                  true: theme.colors.primary,
+                }}
+                thumbColor={theme.colors.white}
+              />
+            </View>
           </View>
         </View>
 
-        <Text style={[styles.groupTitle, styles.otherGroup, { color: theme.colors.textSecondary }]}>
+        <Text
+          style={[
+            styles.groupTitle,
+            styles.otherGroup,
+            { color: theme.colors.textSecondary },
+          ]}
+        >
           PREFERENCES
         </Text>
+
         <View
           style={[
             styles.settingsCard,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
           ]}
         >
           <SettingRow
@@ -175,13 +241,23 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <Text style={[styles.groupTitle, styles.otherGroup, { color: theme.colors.textSecondary }]}>
+        <Text
+          style={[
+            styles.groupTitle,
+            styles.otherGroup,
+            { color: theme.colors.textSecondary },
+          ]}
+        >
           ACCOUNT
         </Text>
+
         <View
           style={[
             styles.settingsCard,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
           ]}
         >
           <SettingRow
@@ -194,13 +270,23 @@ export default function SettingsScreen() {
           />
         </View>
 
-        <Text style={[styles.groupTitle, styles.otherGroup, { color: theme.colors.textSecondary }]}>
+        <Text
+          style={[
+            styles.groupTitle,
+            styles.otherGroup,
+            { color: theme.colors.textSecondary },
+          ]}
+        >
           ABOUT
         </Text>
+
         <View
           style={[
             styles.settingsCard,
-            { backgroundColor: theme.colors.surface, borderColor: theme.colors.border },
+            {
+              backgroundColor: theme.colors.surface,
+              borderColor: theme.colors.border,
+            },
           ]}
         >
           <SettingRow
@@ -218,10 +304,23 @@ export default function SettingsScreen() {
         </View>
 
         <View style={styles.footer}>
-          <View style={[styles.footerMark, { backgroundColor: theme.colors.accentSoft }]}>
-            <Ionicons name="document-text" size={17} color={theme.colors.primary} />
+          <View
+            style={[
+              styles.footerMark,
+              { backgroundColor: theme.colors.accentSoft },
+            ]}
+          >
+            <Ionicons
+              name="document-text"
+              size={17}
+              color={theme.colors.primary}
+            />
           </View>
-          <Text style={[styles.appName, { color: theme.colors.text }]}>Notely</Text>
+
+          <Text style={[styles.appName, { color: theme.colors.text }]}>
+            Notely
+          </Text>
+
           <Text style={[styles.version, { color: theme.colors.textSecondary }]}>
             Version 1.0.0
           </Text>
@@ -254,22 +353,46 @@ function SettingRow({
       accessibilityState={{ disabled: loading, busy: loading }}
       disabled={loading}
       onPress={onPress}
-      style={({ pressed }) => [styles.settingRow, pressed && styles.pressed]}
+      style={({ pressed }) => [
+        styles.settingRow,
+        pressed && styles.pressed,
+      ]}
     >
-      <View style={[styles.settingIcon, { backgroundColor: theme.colors.accentSoft }]}>
+      <View
+        style={[
+          styles.settingIcon,
+          { backgroundColor: theme.colors.accentSoft },
+        ]}
+      >
         <Ionicons name={icon} size={19} color={theme.colors.primary} />
       </View>
+
       <View style={styles.settingCopy}>
-        <Text style={[styles.settingTitle, { color: theme.colors.text }]}>{title}</Text>
-        <Text style={[styles.settingDescription, { color: theme.colors.textSecondary }]}>
+        <Text style={[styles.settingTitle, { color: theme.colors.text }]}>
+          {title}
+        </Text>
+
+        <Text
+          style={[
+            styles.settingDescription,
+            { color: theme.colors.textSecondary },
+          ]}
+        >
           {description}
         </Text>
       </View>
-      {loading ? (
-        <ActivityIndicator color={theme.colors.primary} size="small" />
-      ) : (
-        <Ionicons name="chevron-forward" size={17} color={theme.colors.textSecondary} />
-      )}
+
+      <View style={styles.settingTrailing}>
+        {loading ? (
+          <ActivityIndicator color={theme.colors.primary} size="small" />
+        ) : (
+          <Ionicons
+            name="chevron-forward"
+            size={17}
+            color={theme.colors.textSecondary}
+          />
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -321,6 +444,7 @@ const styles = StyleSheet.create({
     minHeight: 82,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 12,
     paddingVertical: 10,
   },
@@ -333,6 +457,7 @@ const styles = StyleSheet.create({
   },
   settingCopy: {
     flex: 1,
+    justifyContent: 'center',
   },
   settingTitle: {
     fontSize: 13,
@@ -341,6 +466,18 @@ const styles = StyleSheet.create({
   settingDescription: {
     fontSize: 11,
     marginTop: 4,
+  },
+  switchSlot: {
+    minWidth: 52,
+    minHeight: 48,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingTrailing: {
+    minWidth: 24,
+    minHeight: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   pressed: {
     opacity: 0.75,
