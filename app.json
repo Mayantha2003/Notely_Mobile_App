@@ -1,4 +1,3 @@
-
 {
   "expo": {
     "name": "Notely_Mobile_App",
@@ -30,6 +29,11 @@
       "expo-font",
       "expo-notifications",
       "@react-native-community/datetimepicker"
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "8d18a15e-1506-44c1-8a99-18a7f71748c2"
+      }
+    }
   }
 }
